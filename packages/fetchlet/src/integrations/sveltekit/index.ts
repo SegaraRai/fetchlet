@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import type { Adapter } from "@sveltejs/kit";
@@ -79,6 +79,9 @@ export default function fetchletAdapter({
       const output = resolve(out);
       const temporary = resolve(builder.getBuildDirectory("fetchlet"));
       const server = join(temporary, "server");
+      // The client files carry content hashes in their names, so files of an earlier build would
+      // stay beside the new ones and be packed into the artifact with them.
+      rmSync(output, { recursive: true, force: true });
       mkdirSync(output, { recursive: true });
       mkdirSync(temporary, { recursive: true });
 

@@ -1,6 +1,6 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import type { Builder } from "@sveltejs/kit";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
@@ -65,6 +65,14 @@ describe("fetchlet/sveltekit", () => {
       },
     });
     expect(options).not.toHaveProperty("assets");
+  });
+
+  test("removes the output of an earlier build before writing", async () => {
+    const stale = join(directory, "build", "client", "_app", "immutable", "chunks", "old.js");
+    mkdirSync(dirname(stale), { recursive: true });
+    writeFileSync(stale, "");
+    await adapt();
+    expect(existsSync(stale)).toBe(false);
   });
 
   test("synchronous rendering replaces AsyncLocalStorage, async rendering serializes it", async () => {
