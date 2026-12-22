@@ -95,13 +95,7 @@ impl FunctionResponse {
     }
 }
 
-#[cfg(any(
-    feature = "boa",
-    feature = "quickjs",
-    feature = "v8",
-    feature = "fuzzing",
-    test
-))]
+#[cfg(any(fetchlet_web, test))]
 impl FunctionResponse {
     /// The value, then each byte array and channel by its path.
     pub(crate) fn into_parts(self) -> (Value, Placed<Bytes>, Placed<GuestEnd>) {

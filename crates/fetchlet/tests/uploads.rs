@@ -1,4 +1,4 @@
-#![cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#![cfg(fetchlet_engine)]
 
 //! Request bodies JavaScript streams to an outbound fetch: the transport
 //! reads each chunk as JavaScript produces it, a redirect that would resend

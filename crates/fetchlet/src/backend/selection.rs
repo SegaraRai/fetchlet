@@ -59,7 +59,7 @@ impl Backend {
                 return Ok(Self::boa());
                 #[cfg(all(not(feature = "quickjs"), not(feature = "boa"), feature = "v8"))]
                 return Ok(Self::v8());
-                #[cfg(not(any(feature = "quickjs", feature = "boa", feature = "v8")))]
+                #[cfg(not(fetchlet_engine))]
                 return Err(crate::Error::Configuration(
                     "enable one of the fetchlet crate's `quickjs`, `boa` or `v8` features".into(),
                 ));

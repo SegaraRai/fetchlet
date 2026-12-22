@@ -1,12 +1,4 @@
-#[cfg_attr(
-    not(any(
-        feature = "boa",
-        feature = "quickjs",
-        feature = "v8",
-        feature = "fuzzing"
-    )),
-    allow(dead_code)
-)]
+#[cfg_attr(not(fetchlet_web), allow(dead_code))]
 mod service;
 
 pub use service::{

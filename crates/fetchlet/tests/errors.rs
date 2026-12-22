@@ -1,4 +1,4 @@
-#![cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#![cfg(fetchlet_engine)]
 
 //! What Rust learns of a failed call: the fields of the exception, the same
 //! on every engine, and failures that are not exceptions.

@@ -4,10 +4,5 @@ mod types;
 pub use body::Body;
 pub use types::{Request, Response};
 
-#[cfg(any(
-    feature = "boa",
-    feature = "quickjs",
-    feature = "v8",
-    feature = "fuzzing"
-))]
+#[cfg(fetchlet_web)]
 pub(crate) use body::BodySender;

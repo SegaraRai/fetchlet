@@ -1,4 +1,4 @@
-#![cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#![cfg(fetchlet_engine)]
 
 //! JavaScript that never returns to the event loop stops at the invocation
 //! deadline, past `Limits::busy_timeout`, or past `Limits::startup_timeout`

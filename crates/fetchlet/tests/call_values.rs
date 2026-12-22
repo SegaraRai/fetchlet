@@ -1,4 +1,4 @@
-#![cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#![cfg(fetchlet_engine)]
 
 //! Byte arrays and context in calls: Rust places byte arrays in an export's
 //! arguments, reads those its result holds, and attaches a trusted

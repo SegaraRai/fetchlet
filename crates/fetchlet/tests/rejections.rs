@@ -1,4 +1,4 @@
-#![cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#![cfg(fetchlet_engine)]
 
 //! Each engine reports promise rejections to `__fetchletPromiseRejection`
 //! and calls `__fetchletFlushRejections` once an invocation settles, after

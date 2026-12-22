@@ -1,6 +1,6 @@
 use std::future::Future;
 use std::time::Duration;
-#[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#[cfg(fetchlet_engine)]
 use std::time::Instant;
 
 use crate::{Error, Result};
@@ -18,14 +18,14 @@ where
     }
 }
 
-#[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#[cfg(fetchlet_engine)]
 /// The deadline of an invocation that spans several engine evaluations.
 pub(crate) fn deadline_after(timeout: Option<Duration>) -> Option<Instant> {
     // Limits::validate rejects timeouts beyond the platform clock range.
     timeout.and_then(|timeout| Instant::now().checked_add(timeout))
 }
 
-#[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#[cfg(fetchlet_engine)]
 pub(crate) async fn with_deadline<F>(deadline: Option<Instant>, future: F) -> Result<F::Output>
 where
     F: Future,

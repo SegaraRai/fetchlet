@@ -8,11 +8,5 @@ pub use functions::{FunctionFuture, Functions};
 pub use request::FunctionRequest;
 pub use response::FunctionResponse;
 
-#[cfg(any(
-    feature = "boa",
-    feature = "quickjs",
-    feature = "v8",
-    feature = "fuzzing",
-    test
-))]
+#[cfg(any(fetchlet_web, test))]
 pub(crate) use functions::Method;

@@ -1,4 +1,4 @@
-#![cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#![cfg(fetchlet_engine)]
 
 //! Several instances behind one `AppHandle`: the shared queue, growth to
 //! `max`, retirement of idle instances, per-instance state, reentrancy and

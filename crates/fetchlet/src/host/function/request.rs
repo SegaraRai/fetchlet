@@ -21,13 +21,7 @@ pub struct FunctionRequest {
     limits: Limits,
 }
 
-#[cfg(any(
-    feature = "boa",
-    feature = "quickjs",
-    feature = "v8",
-    feature = "fuzzing",
-    test
-))]
+#[cfg(any(fetchlet_web, test))]
 impl FunctionRequest {
     pub(crate) fn new(
         method: String,

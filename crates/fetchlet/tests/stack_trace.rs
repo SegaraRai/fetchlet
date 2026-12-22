@@ -1,4 +1,4 @@
-#![cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#![cfg(fetchlet_engine)]
 
 //! Every engine provides V8's stack trace API: `Error.captureStackTrace`
 //! with `Error.prepareStackTrace` call sites and `Error.stackTraceLimit`,

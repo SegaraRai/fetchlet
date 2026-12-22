@@ -1,4 +1,4 @@
-#![cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#![cfg(fetchlet_engine)]
 
 //! Server WebSockets: a Fetch handler accepts an upgrade, and its invocation
 //! and instance stay held until the connection closes, within the pool's

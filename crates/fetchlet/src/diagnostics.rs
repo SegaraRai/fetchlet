@@ -32,15 +32,7 @@ static ENABLED: AtomicBool = AtomicBool::new(false);
 static COUNTS: Mutex<BTreeMap<String, OperationCount>> = Mutex::new(BTreeMap::new());
 
 // Only the engines and the bridge they use record.
-#[cfg_attr(
-    not(any(
-        feature = "boa",
-        feature = "quickjs",
-        feature = "v8",
-        feature = "fuzzing"
-    )),
-    allow(dead_code)
-)]
+#[cfg_attr(not(fetchlet_web), allow(dead_code))]
 pub(crate) fn record(name: &str, input_bytes: usize, output_bytes: usize) {
     if !ENABLED.load(Ordering::Relaxed) {
         return;

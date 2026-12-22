@@ -1,4 +1,4 @@
-#![cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#![cfg(fetchlet_engine)]
 
 //! Engines with an async context slot carry the current mapping through
 //! promise reactions, and each invocation starts in the empty context. The

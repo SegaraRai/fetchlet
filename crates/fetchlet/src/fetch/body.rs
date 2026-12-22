@@ -15,10 +15,7 @@ use crate::{Error, LimitKind, Result};
 /// consumer then observes [`Error::InvocationClosed`].
 pub(crate) type BodyChunk = Result<(Bytes, bool)>;
 
-#[cfg_attr(
-    not(any(feature = "boa", feature = "quickjs", feature = "v8")),
-    allow(dead_code)
-)]
+#[cfg_attr(not(fetchlet_engine), allow(dead_code))]
 pub(crate) type BodySender = mpsc::Sender<BodyChunk>;
 
 /// An HTTP body owned by fetchlet.
@@ -32,10 +29,7 @@ pub struct Body {
     inner: Inner,
 }
 
-#[cfg_attr(
-    not(any(feature = "boa", feature = "quickjs", feature = "v8")),
-    allow(dead_code)
-)]
+#[cfg_attr(not(fetchlet_engine), allow(dead_code))]
 #[derive(Debug)]
 enum Inner {
     Buffered(Option<Bytes>),
@@ -144,16 +138,7 @@ impl Body {
     }
 
     /// A streaming body whose chunks arrive through a bounded channel.
-    #[cfg_attr(
-        not(any(
-            feature = "quickjs",
-            feature = "boa",
-            feature = "v8",
-            feature = "fuzzing",
-            test
-        )),
-        allow(dead_code)
-    )]
+    #[cfg_attr(not(any(fetchlet_web, test)), allow(dead_code))]
     pub(crate) fn channel(prefix: Bytes, capacity: usize) -> (BodySender, Self) {
         let (sender, receiver) = mpsc::channel(capacity);
         let body = Self {
@@ -187,16 +172,7 @@ impl Body {
 
     /// Stream a body of fetchlet's own, whose errors, such as
     /// `LimitExceeded`, reach the caller as they are.
-    #[cfg_attr(
-        not(any(
-            feature = "boa",
-            feature = "quickjs",
-            feature = "v8",
-            feature = "fuzzing",
-            test
-        )),
-        allow(dead_code)
-    )]
+    #[cfg_attr(not(any(fetchlet_web, test)), allow(dead_code))]
     pub(crate) fn from_fetchlet_body(
         body: impl http_body::Body<Data = Bytes, Error = Error> + Send + 'static,
     ) -> Self {
@@ -212,16 +188,7 @@ impl Body {
     }
 
     /// Whether every byte of the body is already in memory.
-    #[cfg_attr(
-        not(any(
-            feature = "quickjs",
-            feature = "boa",
-            feature = "v8",
-            feature = "fuzzing",
-            test
-        )),
-        allow(dead_code)
-    )]
+    #[cfg_attr(not(any(fetchlet_web, test)), allow(dead_code))]
     pub(crate) fn is_buffered(&self) -> bool {
         matches!(self.inner, Inner::Buffered(_))
     }
@@ -323,16 +290,7 @@ impl Body {
     }
 
     /// The bytes of a buffered body, without copying.
-    #[cfg_attr(
-        not(any(
-            feature = "quickjs",
-            feature = "boa",
-            feature = "v8",
-            feature = "fuzzing",
-            test
-        )),
-        allow(dead_code)
-    )]
+    #[cfg_attr(not(any(fetchlet_web, test)), allow(dead_code))]
     pub(crate) fn into_bytes(self) -> Result<Bytes> {
         match self.inner {
             Inner::Buffered(data) => Ok(data.unwrap_or_default()),

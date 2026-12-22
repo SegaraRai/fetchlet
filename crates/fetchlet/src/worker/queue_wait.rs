@@ -40,7 +40,7 @@ impl QueueWait {
 impl QueueTicket {
     /// Claim the command for a worker. False when its caller withdrew it.
     #[cfg_attr(
-        not(any(feature = "boa", feature = "quickjs", feature = "v8", test)),
+        not(any(fetchlet_engine, test)),
         expect(dead_code, reason = "only an engine runs the worker")
     )]
     pub fn start(self) -> bool {

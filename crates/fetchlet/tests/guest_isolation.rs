@@ -1,4 +1,4 @@
-#![cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#![cfg(fetchlet_engine)]
 
 //! Guest code reaches the host only through fetchlet's operations, the
 //! raw host functions only through the bundle's one-time claim, and a

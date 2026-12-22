@@ -9,25 +9,20 @@ mod upload;
 #[cfg(feature = "fuzzing")]
 mod harness;
 
-#[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#[cfg(fetchlet_engine)]
 mod guest_link;
 
 pub(crate) use dispatcher::HostBridge;
 
 #[cfg(fetchlet_process)]
 pub(crate) use clock::Clock;
-#[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#[cfg(fetchlet_engine)]
 pub(crate) use dispatcher::Disconnect;
-#[cfg(any(
-    feature = "boa",
-    feature = "quickjs",
-    feature = "v8",
-    feature = "fuzzing"
-))]
+#[cfg(fetchlet_web)]
 pub(crate) use dispatcher::InvocationScope;
 #[cfg(fetchlet_process)]
 pub(crate) use dispatcher::{encode_reply, fetch_limits_reply};
-#[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#[cfg(fetchlet_engine)]
 pub(crate) use guest_link::GuestLink;
 
 #[cfg(feature = "fuzzing")]

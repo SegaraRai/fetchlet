@@ -7,9 +7,12 @@ use crate::{Error, LimitKind, Result};
 use {
     super::byte_store::{BodyTransfer, BridgeBytes, WireBytes},
     crate::{Body, Limits, Request, Response},
-    http::{HeaderName, HeaderValue, StatusCode},
+    http::{HeaderName, HeaderValue},
     serde::{Deserialize, Serialize},
 };
+
+#[cfg(any(fetchlet_engine, test))]
+use http::StatusCode;
 
 #[cfg(any(fetchlet_web, test))]
 /// Internal byte and header-pair representation for the JavaScript bridge.
@@ -144,7 +147,7 @@ impl WireRequest {
         Ok(request)
     }
 
-    #[cfg(any(feature = "boa", feature = "quickjs", feature = "v8", test))]
+    #[cfg(any(fetchlet_engine, test))]
     pub async fn from_http(
         request: Request,
         limits: &Limits,
@@ -207,7 +210,7 @@ impl WireRequest {
 
 #[cfg(any(fetchlet_web, test))]
 impl WireResponse {
-    #[cfg(any(feature = "boa", feature = "quickjs", feature = "v8", test))]
+    #[cfg(any(fetchlet_engine, test))]
     pub fn into_http(self, limits: &Limits, bytes: &mut impl BridgeBytes) -> Result<Response> {
         let body = bytes.receive(self.body)?;
         check_limit(

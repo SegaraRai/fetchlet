@@ -1,4 +1,4 @@
-#![cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#![cfg(fetchlet_engine)]
 
 //! Client WebSockets: JavaScript opens a `ws:` or `wss:` URL through a
 //! `WebSocketService`, whose policy authorizes its origin and whose

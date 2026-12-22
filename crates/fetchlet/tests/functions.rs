@@ -1,4 +1,4 @@
-#![cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#![cfg(fetchlet_engine)]
 
 //! Function bindings: JavaScript calls Rust functions as the methods of
 //! `env.NAME`, sync or async, with JSON arguments and results that carry

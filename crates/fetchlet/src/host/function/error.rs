@@ -13,13 +13,7 @@ pub struct FunctionError {
 }
 
 #[cfg_attr(
-    not(any(
-        feature = "boa",
-        feature = "quickjs",
-        feature = "v8",
-        feature = "fuzzing",
-        test
-    )),
+    not(any(fetchlet_web, test)),
     allow(dead_code, reason = "only the host bridge calls methods")
 )]
 enum Kind {
@@ -71,13 +65,7 @@ impl FunctionError {
     }
 }
 
-#[cfg(any(
-    feature = "boa",
-    feature = "quickjs",
-    feature = "v8",
-    feature = "fuzzing",
-    test
-))]
+#[cfg(any(fetchlet_web, test))]
 impl FunctionError {
     pub(crate) fn panicked() -> Self {
         Self {

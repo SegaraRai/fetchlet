@@ -35,30 +35,8 @@ pub use websocket::{
 
 pub(crate) use channel::{GuestEnd, pair};
 
-#[cfg(any(
-    feature = "boa",
-    feature = "quickjs",
-    feature = "v8",
-    feature = "fuzzing",
-    test
-))]
-pub(crate) use channel::Refused;
-#[cfg(any(
-    feature = "boa",
-    feature = "quickjs",
-    feature = "v8",
-    feature = "fuzzing",
-    test
-))]
-pub(crate) use function::Method;
-#[cfg(any(
-    feature = "boa",
-    feature = "quickjs",
-    feature = "v8",
-    feature = "fuzzing",
-    test
-))]
-pub(crate) use service::Redirect;
+#[cfg(any(fetchlet_web, test))]
+pub(crate) use {channel::Refused, function::Method, service::Redirect};
 
 #[cfg(test)]
 mod tests;

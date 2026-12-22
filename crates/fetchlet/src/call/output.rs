@@ -25,10 +25,7 @@ pub struct CallOutput {
 }
 
 impl CallOutput {
-    #[cfg_attr(
-        not(any(feature = "boa", feature = "quickjs", feature = "v8")),
-        allow(dead_code)
-    )]
+    #[cfg_attr(not(fetchlet_engine), allow(dead_code))]
     pub(crate) fn new(value: Value, bytes: Placed<Bytes>) -> Self {
         Self { value, bytes }
     }

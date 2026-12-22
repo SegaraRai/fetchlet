@@ -101,7 +101,7 @@ impl HostServices {
 
     /// Fail with the first invalid binding.
     #[cfg_attr(
-        not(any(feature = "boa", feature = "quickjs", feature = "v8", test)),
+        not(any(fetchlet_engine, test)),
         allow(dead_code, reason = "only an App checks its bindings")
     )]
     pub(crate) fn validate(&self) -> Result<()> {

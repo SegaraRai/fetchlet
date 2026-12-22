@@ -14,13 +14,7 @@ pub enum ConsoleLevel {
 }
 
 // The host bridge reads console messages; it exists only where a guest runs.
-#[cfg(any(
-    feature = "boa",
-    feature = "quickjs",
-    feature = "v8",
-    feature = "fuzzing",
-    test
-))]
+#[cfg(any(fetchlet_web, test))]
 impl ConsoleLevel {
     pub(crate) fn parse(name: &str) -> Option<Self> {
         match name {
@@ -43,13 +37,7 @@ pub struct ConsoleMessage<'a> {
     context: &'a Context,
 }
 
-#[cfg(any(
-    feature = "boa",
-    feature = "quickjs",
-    feature = "v8",
-    feature = "fuzzing",
-    test
-))]
+#[cfg(any(fetchlet_web, test))]
 impl<'a> ConsoleMessage<'a> {
     pub(crate) fn new(level: ConsoleLevel, text: &'a str, context: &'a Context) -> Self {
         Self {
@@ -88,13 +76,7 @@ impl<'a> ConsoleMessage<'a> {
 #[derive(Clone)]
 pub(crate) struct ConsoleSink(
     #[cfg_attr(
-        not(any(
-            feature = "boa",
-            feature = "quickjs",
-            feature = "v8",
-            feature = "fuzzing",
-            test
-        )),
+        not(any(fetchlet_web, test)),
         expect(dead_code, reason = "only the host bridge calls the sink")
     )]
     Arc<ConsoleCallback>,
@@ -107,13 +89,7 @@ impl ConsoleSink {
         Self(Arc::new(sink))
     }
 
-    #[cfg(any(
-        feature = "boa",
-        feature = "quickjs",
-        feature = "v8",
-        feature = "fuzzing",
-        test
-    ))]
+    #[cfg(any(fetchlet_web, test))]
     pub fn write(&self, message: &ConsoleMessage<'_>) {
         (self.0)(message);
     }

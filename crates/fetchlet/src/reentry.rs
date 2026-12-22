@@ -18,13 +18,7 @@ thread_local! {
 
 /// A new application identity, shared by the instances a worker recreates.
 #[cfg_attr(
-    not(any(
-        feature = "boa",
-        feature = "quickjs",
-        feature = "v8",
-        feature = "fuzzing",
-        test
-    )),
+    not(any(fetchlet_web, test)),
     expect(dead_code, reason = "only the host bridge and worker spawning use it")
 )]
 pub(crate) fn new_key() -> u64 {
@@ -38,13 +32,7 @@ pub(crate) fn is_polling(key: u64) -> bool {
 
 /// Mark the host futures of `key` as being polled until the guard drops.
 #[cfg_attr(
-    not(any(
-        feature = "boa",
-        feature = "quickjs",
-        feature = "v8",
-        feature = "fuzzing",
-        test
-    )),
+    not(any(fetchlet_web, test)),
     expect(dead_code, reason = "only the host bridge polls host futures")
 )]
 pub(crate) fn enter(key: u64) -> Polling {

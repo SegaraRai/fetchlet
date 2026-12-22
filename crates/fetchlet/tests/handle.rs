@@ -1,4 +1,4 @@
-#![cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#![cfg(fetchlet_engine)]
 
 use std::future::{Future, poll_fn};
 use std::num::NonZeroUsize;

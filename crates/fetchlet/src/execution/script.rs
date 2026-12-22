@@ -4,7 +4,7 @@
 /// when its Promise settles, and the result is
 /// `{ value, bytes? }`, with the layout of the byte arrays JavaScript left
 /// out of the value's JSON.
-#[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#[cfg(fetchlet_engine)]
 pub(crate) fn placed_invocation(
     export: &str,
     args: &[serde_json::Value],
@@ -28,7 +28,7 @@ pub(crate) fn placed_invocation(
 }
 
 /// Call a Fetch handler that may leave its response body open for streaming.
-#[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#[cfg(fetchlet_engine)]
 pub(crate) fn fetch_invocation(export: &str, args: &[serde_json::Value]) -> anyhow::Result<String> {
     let export_name = serde_json::to_string(export)?;
     let arguments = parsed(args)?;
@@ -48,7 +48,7 @@ fn parsed(args: &[serde_json::Value]) -> anyhow::Result<String> {
 }
 
 /// Pull from or cancel a response body left open by a Fetch invocation.
-#[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#[cfg(fetchlet_engine)]
 pub(crate) fn response_body_operation(operation: ResponseBodyOperation, body: u64) -> String {
     let operation = match operation {
         ResponseBodyOperation::Pull => "pull",
@@ -58,32 +58,32 @@ pub(crate) fn response_body_operation(operation: ResponseBodyOperation, body: u6
 }
 
 /// Hold the connection a Fetch invocation accepted until it closes.
-#[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#[cfg(fetchlet_engine)]
 pub(crate) fn connection_invocation(channel: u64) -> String {
     format!("globalThis.__fetchletInvocation.connection({channel})")
 }
 
-#[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#[cfg(fetchlet_engine)]
 #[derive(Clone, Copy)]
 pub(crate) enum ResponseBodyOperation {
     Pull,
     Cancel,
 }
 
-#[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#[cfg(fetchlet_engine)]
 pub(crate) const PRELUDE: &str = include_str!("../../js/runtime.js");
 
 /// Completes V8's stack trace API on QuickJS and Boa, before the prelude.
 #[cfg(any(feature = "boa", feature = "quickjs"))]
 pub(crate) const STACK_TRACE: &str = include_str!("../../js/stack-trace.js");
 
-#[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#[cfg(fetchlet_engine)]
 pub(crate) const HOST_BOOTSTRAP: &str = include_str!("../../js/host-bridge.js");
 
 /// Remove the bridge's one-time host claim once the bundle is evaluated. The
 /// bundle's runtime claims the host functions while it loads; code that runs
 /// later finds neither the claim nor the functions.
-#[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#[cfg(fetchlet_engine)]
 pub(crate) const SEAL_HOST: &str = "delete globalThis.__fetchletClaimHost;";
 
 pub(crate) const LOOP_STEP: &str = include_str!("../../js/event-loop.js");
@@ -91,14 +91,14 @@ pub(crate) const LOOP_STEP: &str = include_str!("../../js/event-loop.js");
 /// Notify rejections that stayed unhandled through the last microtask
 /// checkpoint. Engines run it when an invocation settles; the loop step runs
 /// it before each step.
-#[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#[cfg(fetchlet_engine)]
 pub(crate) const FLUSH_REJECTIONS: &str = "globalThis.__fetchletFlushRejections?.()";
 
 /// An invocation expression whose Promise resolves to a description of the
 /// failure (`execution::settled` reads it) instead of rejecting. The host
 /// reports the failure as the call's error, so it is not also an unhandled
 /// rejection in JavaScript.
-#[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#[cfg(fetchlet_engine)]
 pub(crate) fn observed(expression: &str) -> String {
     let expression = expression.trim_end().trim_end_matches(';');
     format!(
@@ -108,5 +108,5 @@ pub(crate) fn observed(expression: &str) -> String {
 }
 
 /// Settle the background work of the open invocation.
-#[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#[cfg(fetchlet_engine)]
 pub(crate) const BACKGROUND_SETTLE: &str = include_str!("../../js/background.js");

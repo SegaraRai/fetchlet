@@ -1,4 +1,4 @@
-#![cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#![cfg(fetchlet_engine)]
 
 //! A module's requirements are checked against the engine before the module
 //! is evaluated: a host that lacks one refuses to build the App, with one

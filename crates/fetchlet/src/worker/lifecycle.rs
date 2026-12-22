@@ -4,7 +4,7 @@ use crate::{Error, Result};
 
 #[derive(Clone)]
 #[cfg_attr(
-    not(any(feature = "boa", feature = "quickjs", feature = "v8")),
+    not(fetchlet_engine),
     expect(dead_code, reason = "only an engine runs a worker")
 )]
 pub(super) enum WorkerStatus {

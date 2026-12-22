@@ -102,10 +102,7 @@ impl Requirements {
 }
 
 /// What the startup check reads; without an engine nothing checks.
-#[cfg_attr(
-    not(any(feature = "boa", feature = "quickjs", feature = "v8")),
-    allow(dead_code)
-)]
+#[cfg_attr(not(fetchlet_engine), allow(dead_code))]
 impl Requirements {
     pub(crate) fn engine_apis(&self) -> impl Iterator<Item = &str> {
         self.engine_apis.iter().map(String::as_str)

@@ -19,17 +19,11 @@ mod diagnostics;
 #[cfg(fetchlet_process)]
 mod isolation;
 
-#[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#[cfg(fetchlet_engine)]
 mod app;
-#[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#[cfg(fetchlet_engine)]
 mod backend;
-#[cfg(any(
-    feature = "boa",
-    feature = "quickjs",
-    feature = "v8",
-    feature = "fuzzing",
-    test
-))]
+#[cfg(any(fetchlet_web, test))]
 mod bridge;
 
 pub use call::{Call, CallOutput};
@@ -71,9 +65,9 @@ pub use bridge::{
     harness_websocket_service,
 };
 
-#[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#[cfg(fetchlet_engine)]
 pub use app::{App, AppBuilder, Module};
-#[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#[cfg(fetchlet_engine)]
 pub use backend::Backend;
 #[cfg(feature = "boa")]
 pub use backend::BoaOptions;

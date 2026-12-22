@@ -53,13 +53,7 @@ pub struct Functions {
 }
 
 #[cfg_attr(
-    not(any(
-        feature = "boa",
-        feature = "quickjs",
-        feature = "v8",
-        feature = "fuzzing",
-        test
-    )),
+    not(any(fetchlet_web, test)),
     allow(dead_code, reason = "only the host bridge calls methods")
 )]
 #[derive(Clone)]
@@ -169,13 +163,7 @@ impl Functions {
     }
 }
 
-#[cfg(any(
-    feature = "boa",
-    feature = "quickjs",
-    feature = "v8",
-    feature = "fuzzing",
-    test
-))]
+#[cfg(any(fetchlet_web, test))]
 impl Functions {
     pub(crate) fn get(&self, name: &str) -> Option<&Method> {
         self.methods.get(name)

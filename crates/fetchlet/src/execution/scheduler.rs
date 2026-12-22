@@ -21,10 +21,7 @@ impl WakeSignal {
         Waker::from(Arc::new(self.clone()))
     }
 
-    #[cfg_attr(
-        not(any(feature = "boa", feature = "quickjs", feature = "v8")),
-        allow(dead_code)
-    )]
+    #[cfg_attr(not(fetchlet_engine), allow(dead_code))]
     pub async fn wait(&self, timer_delay: Option<Duration>) {
         match timer_delay {
             Some(delay) => {
@@ -48,14 +45,14 @@ impl Wake for WakeSignal {
     }
 }
 
-#[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#[cfg(fetchlet_engine)]
 #[derive(serde::Deserialize)]
 pub(crate) struct LoopState {
     pub progress: bool,
     delay: Option<u64>,
 }
 
-#[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#[cfg(fetchlet_engine)]
 impl LoopState {
     pub fn timer_delay(&self) -> Option<Duration> {
         self.delay.map(Duration::from_millis)

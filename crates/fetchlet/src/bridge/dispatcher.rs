@@ -105,10 +105,7 @@ pub(crate) struct Disconnect {
 }
 
 impl Disconnect {
-    #[cfg_attr(
-        not(any(feature = "boa", feature = "quickjs", feature = "v8")),
-        allow(dead_code)
-    )]
+    #[cfg_attr(not(fetchlet_engine), allow(dead_code))]
     pub fn signal(&self) {
         self.gone.store(true, Ordering::Release);
         self.wake.notify();
@@ -246,38 +243,26 @@ impl HostBridge {
     }
 
     /// Use the identity of an application whose worker recreates instances.
-    #[cfg_attr(
-        not(any(feature = "boa", feature = "quickjs", feature = "v8")),
-        allow(dead_code)
-    )]
+    #[cfg_attr(not(fetchlet_engine), allow(dead_code))]
     pub fn with_key(mut self, key: u64) -> Self {
         self.key = key;
         self
     }
 
     /// Poll host futures in the context of `runtime`.
-    #[cfg_attr(
-        not(any(feature = "boa", feature = "quickjs", feature = "v8")),
-        allow(dead_code)
-    )]
+    #[cfg_attr(not(fetchlet_engine), allow(dead_code))]
     pub fn with_runtime(mut self, runtime: tokio::runtime::Handle) -> Self {
         self.runtime = Some(runtime);
         self
     }
 
-    #[cfg_attr(
-        not(any(feature = "boa", feature = "quickjs", feature = "v8")),
-        allow(dead_code)
-    )]
+    #[cfg_attr(not(fetchlet_engine), allow(dead_code))]
     pub fn wake_signal(&self) -> WakeSignal {
         self.wake.clone()
     }
 
     /// A new disconnect token for a Fetch invocation of this bridge.
-    #[cfg_attr(
-        not(any(feature = "boa", feature = "quickjs", feature = "v8")),
-        allow(dead_code)
-    )]
+    #[cfg_attr(not(fetchlet_engine), allow(dead_code))]
     pub fn disconnect(&self) -> Disconnect {
         Disconnect {
             gone: Arc::default(),
@@ -286,10 +271,7 @@ impl HostBridge {
     }
 
     /// Attach `disconnect` to the current invocation.
-    #[cfg_attr(
-        not(any(feature = "boa", feature = "quickjs", feature = "v8")),
-        allow(dead_code)
-    )]
+    #[cfg_attr(not(fetchlet_engine), allow(dead_code))]
     pub fn watch_disconnect(&self, disconnect: Disconnect) -> Result<()> {
         let mut state = self.lock_state()?;
         let invocation = state.invocation.as_mut().ok_or(Error::InvocationClosed)?;
@@ -298,10 +280,7 @@ impl HostBridge {
     }
 
     /// Let the current Fetch invocation accept a WebSocket upgrade.
-    #[cfg_attr(
-        not(any(feature = "boa", feature = "quickjs", feature = "v8")),
-        allow(dead_code)
-    )]
+    #[cfg_attr(not(fetchlet_engine), allow(dead_code))]
     pub fn allow_upgrade(&self) -> Result<()> {
         let mut state = self.lock_state()?;
         let invocation = state.invocation.as_mut().ok_or(Error::InvocationClosed)?;
@@ -314,10 +293,7 @@ impl HostBridge {
 
     /// Enter a channel Rust lends to the current call in its table. It opens
     /// at the next poll, as a service's open does.
-    #[cfg_attr(
-        not(any(feature = "boa", feature = "quickjs", feature = "v8")),
-        allow(dead_code)
-    )]
+    #[cfg_attr(not(fetchlet_engine), allow(dead_code))]
     pub fn lend_channel(&self, end: GuestEnd) -> Result<u64> {
         let mut state = self.lock_state()?;
         let invocation = state.invocation.as_mut().ok_or(Error::InvocationClosed)?;
@@ -330,10 +306,7 @@ impl HostBridge {
 
     /// Store bytes Rust passes to the current call for JavaScript to take.
     /// The caller that passes them owns their size.
-    #[cfg_attr(
-        not(any(feature = "boa", feature = "quickjs", feature = "v8")),
-        allow(dead_code)
-    )]
+    #[cfg_attr(not(fetchlet_engine), allow(dead_code))]
     pub fn put_bytes(&self, bytes: Bytes) -> Result<u64> {
         let mut state = self.lock_state()?;
         let invocation = state.invocation.as_mut().ok_or(Error::InvocationClosed)?;
@@ -341,10 +314,7 @@ impl HostBridge {
     }
 
     /// Rust's end of the upgrade that the Fetch result returned as `id`.
-    #[cfg_attr(
-        not(any(feature = "boa", feature = "quickjs", feature = "v8")),
-        allow(dead_code)
-    )]
+    #[cfg_attr(not(fetchlet_engine), allow(dead_code))]
     pub fn take_upgrade(&self, id: u64) -> Result<ChannelEnd> {
         let mut state = self.lock_state()?;
         let invocation = state.invocation.as_mut().ok_or(Error::InvocationClosed)?;
@@ -357,10 +327,7 @@ impl HostBridge {
     }
 
     /// Close the current invocation's channels on the host's behalf.
-    #[cfg_attr(
-        not(any(feature = "boa", feature = "quickjs", feature = "v8")),
-        allow(dead_code)
-    )]
+    #[cfg_attr(not(fetchlet_engine), allow(dead_code))]
     pub fn close_channels(&self, frame: &CloseFrame) {
         if let Ok(mut state) = self.lock_state()
             && let Some(invocation) = state.invocation.as_mut()
@@ -1253,10 +1220,7 @@ pub(crate) struct InvocationScope {
 
 impl InvocationScope {
     /// Whether `fetchlet.waitUntil` work of this invocation has not settled.
-    #[cfg_attr(
-        not(any(feature = "boa", feature = "quickjs", feature = "v8")),
-        allow(dead_code)
-    )]
+    #[cfg_attr(not(fetchlet_engine), allow(dead_code))]
     pub fn has_background(&self) -> bool {
         let Ok(state) = self.bridge.lock_state() else {
             return false;
@@ -1268,10 +1232,7 @@ impl InvocationScope {
     }
 
     /// The description of the first background task's rejection, if any.
-    #[cfg_attr(
-        not(any(feature = "boa", feature = "quickjs", feature = "v8")),
-        allow(dead_code)
-    )]
+    #[cfg_attr(not(fetchlet_engine), allow(dead_code))]
     pub fn take_background_failure(&self) -> Option<String> {
         let mut state = self.bridge.lock_state().ok()?;
         state

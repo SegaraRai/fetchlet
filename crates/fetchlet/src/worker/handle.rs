@@ -14,7 +14,7 @@ use super::{HeldConnection, InvocationObserver};
 use crate::reentry::is_polling;
 use crate::{Call, CallOutput, Error, Limits, Request, Response, Result};
 
-#[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#[cfg(fetchlet_engine)]
 use {
     super::{PoolState, WorkerOptions, runtime},
     crate::AppBuilder,
@@ -40,7 +40,7 @@ struct Shared {
     /// Reservations refused because every place was taken.
     refused_connections: AtomicU64,
     /// The workers, which a queued command may ask to grow.
-    #[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+    #[cfg(fetchlet_engine)]
     pool: Arc<runtime::Pool>,
 }
 
@@ -57,7 +57,7 @@ pub struct AppHandle {
 }
 
 impl AppHandle {
-    #[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+    #[cfg(fetchlet_engine)]
     pub(crate) async fn spawn(
         builder: AppBuilder,
         options: WorkerOptions,
@@ -121,7 +121,7 @@ impl AppHandle {
 
     /// What the instances and queue are doing, and totals since the spawn;
     /// see [`PoolState`].
-    #[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+    #[cfg(fetchlet_engine)]
     pub fn pool_state(&self) -> PoolState {
         let shared = &self.shared;
         PoolState {
@@ -263,7 +263,7 @@ impl AppHandle {
             return Err(Error::WorkerClosed);
         }
         permit.send(command);
-        #[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+        #[cfg(fetchlet_engine)]
         {
             let sender = &self.shared.sender;
             self.shared

@@ -1,4 +1,4 @@
-#![cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#![cfg(fetchlet_engine)]
 
 //! Tasks that host transports spawn, such as a pooled connection, run on the
 //! host runtime, so an instance busy in JavaScript does not hold them up.

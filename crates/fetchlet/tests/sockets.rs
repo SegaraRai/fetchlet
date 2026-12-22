@@ -1,4 +1,4 @@
-#![cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#![cfg(fetchlet_engine)]
 
 //! Sockets: JavaScript connects to an address through a `SocketService`,
 //! whose policy authorizes it and whose transport carries the bytes over a

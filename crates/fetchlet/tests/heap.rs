@@ -1,4 +1,4 @@
-#![cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#![cfg(fetchlet_engine)]
 
 //! An instance that reaches its heap limit stops with
 //! `LimitExceeded(LimitKind::HeapBytes)`, the process survives, and the instance

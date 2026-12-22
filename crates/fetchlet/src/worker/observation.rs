@@ -107,7 +107,7 @@ impl Observation {
     }
 }
 
-#[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#[cfg(fetchlet_engine)]
 impl Observation {
     /// The head of a Fetch response is ready.
     pub fn head(&mut self, status: StatusCode) {
@@ -139,10 +139,10 @@ impl Drop for Observation {
 }
 
 /// See [`Observation::background`].
-#[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#[cfg(fetchlet_engine)]
 pub(super) struct BackgroundObservation(Arc<Subject>);
 
-#[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#[cfg(fetchlet_engine)]
 impl BackgroundObservation {
     pub fn start(self) -> Observation {
         Observation::new(self.0, true)
@@ -159,7 +159,7 @@ pub(super) struct WaitingObservation(Option<Slot>);
 
 /// The worker's side, queued with the command.
 #[cfg_attr(
-    not(any(feature = "boa", feature = "quickjs", feature = "v8")),
+    not(fetchlet_engine),
     expect(dead_code, reason = "only an engine runs the worker")
 )]
 pub(super) struct QueuedObservation(Option<Slot>);
@@ -190,7 +190,7 @@ impl Drop for WaitingObservation {
     }
 }
 
-#[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#[cfg(fetchlet_engine)]
 impl QueuedObservation {
     /// Take the observation over for a worker that runs the command.
     pub fn start(self) -> Option<Observation> {

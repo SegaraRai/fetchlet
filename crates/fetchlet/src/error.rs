@@ -68,13 +68,7 @@ pub enum Error {
 
 impl Error {
     /// Keep provider diagnostics and configuration values on the Rust side.
-    #[cfg(any(
-        feature = "boa",
-        feature = "quickjs",
-        feature = "v8",
-        feature = "fuzzing",
-        test
-    ))]
+    #[cfg(any(fetchlet_web, test))]
     pub(crate) fn guest_message(&self) -> &'static str {
         match self {
             Self::Configuration(_) => "invalid host configuration",
@@ -100,13 +94,7 @@ impl Error {
         }
     }
 
-    #[cfg(any(
-        feature = "boa",
-        feature = "quickjs",
-        feature = "v8",
-        feature = "fuzzing",
-        test
-    ))]
+    #[cfg(any(fetchlet_web, test))]
     pub(crate) fn code(&self) -> &'static str {
         match self {
             Self::Configuration(_) => "CONFIGURATION",

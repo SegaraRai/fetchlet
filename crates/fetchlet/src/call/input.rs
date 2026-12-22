@@ -43,7 +43,7 @@ pub struct Call {
 }
 
 /// What a [`Call`] carries, for the App that runs it.
-#[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#[cfg(fetchlet_engine)]
 pub(crate) struct CallParts {
     pub export: String,
     pub arguments: Vec<Value>,
@@ -205,7 +205,7 @@ impl Call {
         end
     }
 
-    #[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+    #[cfg(fetchlet_engine)]
     pub(crate) fn into_parts(self) -> CallParts {
         CallParts {
             export: self.export,

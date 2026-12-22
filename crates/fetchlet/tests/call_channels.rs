@@ -1,4 +1,4 @@
-#![cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+#![cfg(fetchlet_engine)]
 
 //! Channels Rust lends to a call: JavaScript receives a channel object at
 //! the argument position Rust named, and the channel closes when the call's
