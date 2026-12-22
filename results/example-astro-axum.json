@@ -14,7 +14,7 @@
       "@fetchlet-internal/tools-examples": "0.0.0",
       "@types/node": "26.6.12",
       "astro": "7.5.2",
-      "fetchlet": "0.1.1",
+      "fetchlet": "0.1.2",
       "svelte": "5.63.0",
       "typescript": "6.0.3",
       "vite-plus": "1.11.1"

@@ -18,7 +18,7 @@
       "@tauri-apps/api": "2.13.0",
       "@types/hast": "3.0.5",
       "@types/node": "26.6.12",
-      "fetchlet": "0.1.1",
+      "fetchlet": "0.1.2",
       "github-slugger": "2.0.0",
       "playwright": "1.66.1",
       "rehype-stringify": "10.0.1",

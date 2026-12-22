@@ -15,7 +15,7 @@
       "@hono/vite-build": "1.13.0",
       "@tauri-apps/api": "2.13.0",
       "@types/node": "26.6.12",
-      "fetchlet": "0.1.1",
+      "fetchlet": "0.1.2",
       "hono": "4.13.27",
       "honox": "0.1.64",
       "playwright": "1.66.1",

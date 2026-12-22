@@ -11,7 +11,7 @@
     "packages": {
       "@fetchlet-internal/tools-examples": "0.0.0",
       "@types/node": "26.6.12",
-      "fetchlet": "0.1.1",
+      "fetchlet": "0.1.2",
       "typescript": "6.0.3",
       "vite-plus": "1.11.1"
     }
