@@ -4,7 +4,7 @@ slug: docs/frameworks/waku
 description: "Build a Waku RSC server into a fetchlet artifact."
 ---
 
-The `fetchlet/waku` server entry adapter bundles a Waku 1 (1.0.0-rc.5+) RSC
+The `fetchlet/waku` server entry adapter bundles a Waku 1 (1.0.0-rc.7+) RSC
 server into a fetchlet artifact. See
 [examples/waku-axum](https://github.com/SegaraRai/fetchlet/tree/main/examples/waku-axum)
 for a complete setup.
