@@ -115,7 +115,7 @@ To embed the build directory into a single executable at compile time, use
 
 Use `fetchlet::App` / `AppHandle` directly to invoke a Fetch handler or call
 named JavaScript exports with Serde values (`app.call("transform", &input)` or
-`app.call_json("add", &[...])`). See
+`app.call_args("add", (20, 22))`). See
 [Running JavaScript](https://fetchlet.roundtrip.dev/docs/rust/fetchlet).
 
 ## Highlights

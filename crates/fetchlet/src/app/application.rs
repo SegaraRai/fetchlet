@@ -174,6 +174,18 @@ impl App {
         self.call_with(call).await?.deserialize()
     }
 
+    /// Call a function with one argument for each element of `arguments`,
+    /// usually a tuple such as `(20, 22)`, and deserialize its result.
+    /// `()` passes none; see [`Call::args`].
+    pub async fn call_args<A: Serialize, O: DeserializeOwned>(
+        &mut self,
+        export: &str,
+        arguments: A,
+    ) -> Result<O> {
+        let call = Call::new(export).args(arguments)?;
+        self.call_with(call).await?.deserialize()
+    }
+
     /// Run the Fetch handler and collect the complete response body.
     pub async fn fetch(&mut self, request: Request) -> Result<Response> {
         self.fetch_buffered(request, None).await

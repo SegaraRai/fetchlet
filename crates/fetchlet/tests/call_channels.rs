@@ -47,8 +47,7 @@ async fn next(end: &mut fetchlet::ChannelEnd) -> ChannelEvent {
 async fn a_nested_channel_carries_progress() -> anyhow::Result<()> {
     for backend in backends() {
         let mut app = app(backend, SOURCE)?;
-        let mut call = Call::new("progress");
-        call.json(json!({ "steps": 3, "progress": null }));
+        let mut call = Call::new("progress").json(json!({ "steps": 3, "progress": null }));
         let mut progress = call.channel_at("/0/progress", app.limits())?;
         let result = app.call_with(call).await?.into_value();
         assert_eq!(result, json!({ "steps": 3, "keys": ["steps", "progress"] }));
@@ -70,8 +69,7 @@ async fn a_nested_channel_carries_progress() -> anyhow::Result<()> {
 async fn rust_and_javascript_talk_while_the_call_runs() -> anyhow::Result<()> {
     for backend in backends() {
         let mut app = app(backend, SOURCE)?;
-        let mut call = Call::new("echo");
-        call.json(json!("echo:"));
+        let mut call = Call::new("echo").json(json!("echo:"));
         let mut channel = call.channel(app.limits());
         let talk = async {
             for word in ["a", "b"] {
@@ -118,9 +116,8 @@ async fn a_lent_channel_closes_when_the_call_ends() -> anyhow::Result<()> {
 async fn channels_land_as_data_properties_at_their_paths() -> anyhow::Result<()> {
     for backend in backends() {
         let mut app = app(backend, SOURCE)?;
-        let mut call = Call::new("shape");
-        call.json(json!({ "__proto__": null }));
-        call.json(json!({ "list": ["kept", null] }));
+        let mut call = Call::new("shape").json(json!({ "__proto__": null }));
+        call = call.json(json!({ "list": ["kept", null] }));
         let _first = call.channel_at("/0/__proto__", app.limits())?;
         let _second = call.channel_at("/1/list/1", app.limits())?;
         assert_eq!(
@@ -138,8 +135,7 @@ async fn calls_lend_channels_through_a_pool() -> anyhow::Result<()> {
             .module(Module::new(SOURCE))
             .spawn(WorkerOptions::new(NonZeroUsize::new(2).unwrap()))
             .await?;
-        let mut call = Call::new("echo");
-        call.json(json!(">"));
+        let mut call = Call::new("echo").json(json!(">"));
         let mut channel = call.channel(app.limits());
         let running = tokio::spawn({
             let app = app.clone();

@@ -67,13 +67,15 @@ let app = App::builder(Backend::quickjs())
     .spawn(options)
     .await?;
 
-let sum: i64 = app.call_json("add", &[20.into(), 22.into()]).await?.as_i64().unwrap();
+let sum: i64 = app.call_args("add", (20, 22)).await?;
 let response = app.fetch(request).await?;
 app.shutdown().await?;
 ```
 
 - `call(export, &arg)` passes one Serde value and deserializes the return value.
-- `call_json(export, &[...])` passes multiple JSON arguments.
+- `call_args(export, (a, b))` passes one argument for each element of a Serde
+  tuple, and `()` passes none.
+- `call_json(export, &[...])` takes and returns `serde_json::Value`.
 - `fetch(request)` and `fetch_with_context(request, &ctx)` invoke the Fetch
   handler.
 - `shutdown()` stops accepting new calls and waits for in-flight calls and

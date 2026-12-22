@@ -136,6 +136,7 @@ impl AppHandle {
         self.receive(receive).await
     }
 
+    /// Call a function with one Serde argument and deserialize its result.
     pub async fn call<I: Serialize + Sync + ?Sized, O: DeserializeOwned>(
         &self,
         export: &str,
@@ -144,6 +145,18 @@ impl AppHandle {
         let input = serde_json::to_value(input)
             .map_err(|error| Error::InvalidRequest(error.to_string()))?;
         let call = Call::with_arguments(export.to_owned(), vec![input]);
+        self.call_with(call).await?.deserialize()
+    }
+
+    /// Call a function with one argument for each element of `arguments`,
+    /// usually a tuple such as `(20, 22)`, and deserialize its result.
+    /// `()` passes none; see [`Call::args`].
+    pub async fn call_args<A: Serialize + Send, O: DeserializeOwned>(
+        &self,
+        export: &str,
+        arguments: A,
+    ) -> Result<O> {
+        let call = Call::new(export).args(arguments)?;
         self.call_with(call).await?.deserialize()
     }
 

@@ -61,8 +61,7 @@ fn app(backend: Backend) -> anyhow::Result<App> {
 async fn the_context_reaches_function_bindings() -> anyhow::Result<()> {
     for backend in backends() {
         let mut app = app(backend)?;
-        let mut call = Call::new("caller");
-        call.context(Context::new().with(Caller("alice")));
+        let call = Call::new("caller").context(Context::new().with(Caller("alice")));
         assert_eq!(app.call_with(call).await?.into_value(), json!("alice"));
         // The next invocation starts without it.
         assert_eq!(app.call_json("caller", &[]).await?, Value::Null);
@@ -74,10 +73,10 @@ async fn the_context_reaches_function_bindings() -> anyhow::Result<()> {
 async fn byte_arrays_arrive_where_rust_put_them() -> anyhow::Result<()> {
     for backend in backends() {
         let mut app = app(backend)?;
-        let mut call = Call::new("received");
-        call.json(json!({ "name": "a", "image": null }));
-        call.bytes(vec![4, 5]);
-        call.bytes_at("/0/image", Bytes::from_static(&[1, 2, 3]))?;
+        let call = Call::new("received")
+            .json(json!({ "name": "a", "image": null }))
+            .bytes(vec![4, 5])
+            .bytes_at("/0/image", Bytes::from_static(&[1, 2, 3]))?;
         assert_eq!(
             app.call_with(call).await?.into_value(),
             json!({
@@ -103,8 +102,7 @@ async fn byte_arrays_in_results_cross_as_bytes() -> anyhow::Result<()> {
 
     for backend in backends() {
         let mut app = app(backend)?;
-        let mut call = Call::new("thumbnail");
-        call.json(json!("a"));
+        let call = Call::new("thumbnail").json(json!("a"));
         let output = app.call_with(call).await?;
         assert_eq!(
             output.value(),
@@ -142,8 +140,7 @@ async fn byte_arrays_in_results_cross_as_bytes() -> anyhow::Result<()> {
 async fn a_result_can_be_a_byte_array() -> anyhow::Result<()> {
     for backend in backends() {
         let mut app = app(backend)?;
-        let mut call = Call::new("echo");
-        call.bytes(Bytes::from_static(b"xbytes"));
+        let call = Call::new("echo").bytes(Bytes::from_static(b"xbytes"));
         let output = app.call_with(call).await?;
         assert_eq!(output.value(), &Value::Null);
         assert_eq!(output.bytes_at("").unwrap(), &b"bytes"[..]);
@@ -166,14 +163,12 @@ async fn result_bytes_count_against_the_bridge_message_budget() -> anyhow::Resul
                 ..limits()
             })
             .build()?;
-        let mut call = Call::new("raw");
-        call.json(json!(1024));
+        let call = Call::new("raw").json(json!(1024));
         assert_eq!(
             app.call_with(call).await?.deserialize::<Vec<u8>>()?.len(),
             1024
         );
-        let mut call = Call::new("raw");
-        call.json(json!(1025));
+        let call = Call::new("raw").json(json!(1025));
         assert!(app.call_with(call).await.is_err());
     }
     Ok(())
@@ -188,12 +183,10 @@ async fn handles_carry_bytes_and_context() -> anyhow::Result<()> {
             .limits(limits())
             .spawn(WorkerOptions::new(NonZeroUsize::new(1).unwrap()))
             .await?;
-        let mut call = Call::new("echo");
-        call.bytes(Bytes::from_static(b"-handle"));
+        let call = Call::new("echo").bytes(Bytes::from_static(b"-handle"));
         let output = handle.call_with(call).await?;
         assert_eq!(output.bytes_at("").unwrap(), &b"handle"[..]);
-        let mut call = Call::new("caller");
-        call.context(Context::new().with(Caller("bob")));
+        let call = Call::new("caller").context(Context::new().with(Caller("bob")));
         assert_eq!(handle.call_with(call).await?.into_value(), json!("bob"));
         let raw: Vec<u8> = handle.call("raw", &2).await?;
         assert_eq!(raw, [7, 7]);

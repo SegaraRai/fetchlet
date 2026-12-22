@@ -186,8 +186,7 @@ a trusted `Context`:
 use fetchlet::{Call, ChannelEvent};
 use serde_json::json;
 
-let mut call = Call::new("transcode");
-call.json(json!({ "format": "webm", "progress": null }));
+let mut call = Call::new("transcode").json(json!({ "format": "webm", "progress": null }));
 let mut progress = call.channel_at("/0/progress", app.limits())?;
 let mut input = call.channel(app.limits());
 
@@ -200,6 +199,8 @@ let (result, _) = tokio::join!(app.call_with(call), async {
 });
 ```
 
+- `json(value)` adds one JSON argument; `args((a, b))?` adds one for each element
+  of a Serde tuple.
 - `bytes()` / `bytes_at(pointer)` pass `Uint8Array` arguments without JSON
   encoding; `channel()` / `channel_at(pointer, limits)` pass `HostChannel`
   objects.
@@ -210,9 +211,10 @@ let (result, _) = tokio::join!(app.call_with(call), async {
   `bytes::Bytes`:
 
 ```rust
-let mut call = Call::new("thumbnail");
-call.bytes(image).json(json!({ "width": 128 }));
-call.context(Context::new().with(Tenant("a".into())));
+let call = Call::new("thumbnail")
+    .bytes(image)
+    .args((Size { width: 128 },))?
+    .context(Context::new().with(Tenant("a".into())));
 let (name, thumbnail): (String, Vec<u8>) = app.call_with(call).await?.deserialize()?;
 ```
 

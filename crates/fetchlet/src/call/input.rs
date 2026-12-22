@@ -1,20 +1,21 @@
 use bytes::Bytes;
+use serde::Serialize;
 use serde_json::Value;
 
 use crate::host::{GuestEnd, pair};
 use crate::placed::{self, Placed};
-use crate::{ChannelEnd, Context, Limits, Result};
+use crate::{ChannelEnd, Context, Error, Limits, Result};
 
 /// A call of an exported function: its arguments, which are JSON values,
 /// byte arrays and channels Rust lends to it, and the trusted `Context` of
 /// its invocation.
 ///
 /// ```ignore
-/// let mut call = Call::new("transcode");
-/// call.json(json!({ "format": "webm", "progress": null }));
-/// call.bytes(source);
+/// let mut call = Call::new("transcode")
+///     .json(json!({ "format": "webm", "progress": null }))
+///     .bytes(source)
+///     .context(Context::new().with(Tenant("a".into())));
 /// let progress = call.channel_at("/0/progress", app.limits())?;
-/// call.context(Context::new().with(Tenant("a".into())));
 /// let output = app.call_with(call).await?;
 /// ```
 ///
@@ -90,14 +91,35 @@ impl Call {
     }
 
     /// Add a JSON argument.
-    pub fn json(&mut self, value: Value) -> &mut Self {
+    pub fn json(mut self, value: Value) -> Self {
         self.arguments.push(value);
         self
     }
 
+    /// Add one JSON argument for each element of `arguments`, usually a
+    /// tuple such as `(20, "a")` or `(options,)`; `()` adds none. Fails with
+    /// `InvalidRequest` for a value that is not a sequence. A byte array
+    /// among them becomes an array of numbers; add it with
+    /// [`bytes`](Self::bytes) for a `Uint8Array`.
+    pub fn args(mut self, arguments: impl Serialize) -> Result<Self> {
+        let arguments = serde_json::to_value(arguments)
+            .map_err(|error| Error::InvalidRequest(error.to_string()))?;
+        match arguments {
+            Value::Array(arguments) => self.arguments.extend(arguments),
+            // `()`
+            Value::Null => {}
+            _ => {
+                return Err(Error::InvalidRequest(
+                    "call arguments must be a sequence, such as a tuple".into(),
+                ));
+            }
+        }
+        Ok(self)
+    }
+
     /// Add a byte array argument, which JavaScript receives as a
     /// `Uint8Array`.
-    pub fn bytes(&mut self, bytes: impl Into<Bytes>) -> &mut Self {
+    pub fn bytes(mut self, bytes: impl Into<Bytes>) -> Self {
         let path = self.push_position();
         self.bytes.push((path, bytes.into()));
         self
@@ -106,7 +128,7 @@ impl Call {
     /// Put a byte array at `pointer`, a JSON Pointer into the argument list
     /// such as `/0/image`, replacing the value there, as
     /// [`channel_at`](Self::channel_at) lends a channel.
-    pub fn bytes_at(&mut self, pointer: &str, bytes: impl Into<Bytes>) -> Result<&mut Self> {
+    pub fn bytes_at(mut self, pointer: &str, bytes: impl Into<Bytes>) -> Result<Self> {
         let path = self.place(pointer)?;
         self.bytes.push((path, bytes.into()));
         Ok(self)
@@ -132,7 +154,7 @@ impl Call {
 
     /// Attach trusted values to the call's invocation, replacing any
     /// attached before.
-    pub fn context(&mut self, context: Context) -> &mut Self {
+    pub fn context(mut self, context: Context) -> Self {
         self.context = Some(context);
         self
     }
@@ -196,7 +218,6 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::Error;
 
     fn paths<T>(placed: &Placed<T>) -> Vec<Vec<String>> {
         placed.iter().map(|(path, _)| path.clone()).collect()
@@ -205,13 +226,14 @@ mod tests {
     #[test]
     fn resources_take_their_positions() {
         let limits = Limits::default();
-        let mut call = Call::new("run");
-        call.json(json!({ "a/b": { "x": 1 }, "list": [1, 2], "image": 3 }));
+        let mut call =
+            Call::new("run").json(json!({ "a/b": { "x": 1 }, "list": [1, 2], "image": 3 }));
         let _positional = call.channel(&limits);
-        call.bytes(b"raw".to_vec());
+        call = call.bytes(b"raw".to_vec());
         call.channel_at("/0/a~1b", &limits).unwrap();
         call.channel_at("/0/list/1", &limits).unwrap();
-        call.bytes_at("/0/image", Bytes::from_static(b"png"))
+        let call = call
+            .bytes_at("/0/image", Bytes::from_static(b"png"))
             .unwrap();
         assert_eq!(
             call.arguments,
@@ -231,26 +253,43 @@ mod tests {
     #[test]
     fn pointers_must_name_a_free_value() {
         let limits = Limits::default();
-        let mut call = Call::new("run");
-        call.json(json!({ "a": { "b": 1 }, "c": 2, "d": 3 }));
-        call.channel_at("/0/a", &limits).unwrap();
-        call.bytes_at("/0/d", Bytes::new()).unwrap();
+        let call = || {
+            let mut call = Call::new("run").json(json!({ "a": { "b": 1 }, "c": 2, "d": 3 }));
+            call.channel_at("/0/a", &limits).unwrap();
+            call.bytes_at("/0/d", Bytes::new()).unwrap()
+        };
         for pointer in ["", "0", "/1", "/0/missing", "/0/a", "/0/a/b", "/0", "/0/d"] {
             assert!(
                 matches!(
-                    call.channel_at(pointer, &limits),
+                    call().channel_at(pointer, &limits),
                     Err(Error::InvalidRequest(_))
                 ),
                 "{pointer}"
             );
             assert!(
                 matches!(
-                    call.bytes_at(pointer, Bytes::new()),
+                    call().bytes_at(pointer, Bytes::new()),
                     Err(Error::InvalidRequest(_))
                 ),
                 "{pointer}"
             );
         }
-        call.channel_at("/0/c", &limits).unwrap();
+        call().channel_at("/0/c", &limits).unwrap();
+    }
+
+    #[test]
+    fn typed_arguments_take_one_position_each() {
+        let call = Call::new("run").json(json!("first"));
+        let call = call.args((20, "a", [1, 2])).unwrap().args(()).unwrap();
+        assert_eq!(
+            call.arguments,
+            vec![json!("first"), json!(20), json!("a"), json!([1, 2])]
+        );
+        for value in [json!(1), json!({ "a": 1 }), json!("a")] {
+            assert!(matches!(
+                Call::new("run").args(value),
+                Err(Error::InvalidRequest(_))
+            ));
+        }
     }
 }

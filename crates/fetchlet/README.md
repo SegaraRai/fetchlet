@@ -19,7 +19,7 @@ let app = App::builder(Backend::quickjs())
     .spawn(WorkerOptions::new(NonZeroUsize::new(8).unwrap()))
     .await?;
 
-let sum = app.call_json("add", &[20.into(), 22.into()]).await?;
+let sum: i64 = app.call_args("add", (20, 22)).await?;
 let response = app.fetch(request).await?;
 app.shutdown().await?;
 ```

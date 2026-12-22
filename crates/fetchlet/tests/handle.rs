@@ -62,6 +62,7 @@ async fn shared_function_and_fetch_contracts() -> anyhow::Result<()> {
             handle.call_json("add", &[json!(20), json!(22)]).await?,
             json!(42)
         );
+        assert_eq!(handle.call_args::<_, i64>("add", (20, 22)).await?, 42);
         let value: serde_json::Value = handle.call("echo", &json!({"name": "日本語😀"})).await?;
         assert_eq!(value, json!({"name": "日本語😀"}));
 
