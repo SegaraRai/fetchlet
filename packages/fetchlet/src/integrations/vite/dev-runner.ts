@@ -35,6 +35,9 @@ interface UpdateResult {
   reset: boolean;
 }
 
+/** Counts `work` as unfinished until it settles, and returns it. */
+type Track = <T>(work: Promise<T>) => Promise<T>;
+
 // Indirect eval runs the module's function as a script, so the functions a
 // module declares keep their source text: Boa's Function constructor gives
 // its functions none, and libraries such as seroval serialize functions by
@@ -53,11 +56,14 @@ class FetchletEvaluator implements ModuleEvaluator {
   readonly #globalNames: string[];
   readonly #globalValues: unknown[];
   readonly #builtins: Readonly<Record<string, unknown>>;
+  readonly #track: Track;
 
   constructor(
     builtins: Readonly<Record<string, unknown>>,
     globals: Readonly<Record<string, unknown>>,
+    track: Track,
   ) {
+    this.#track = track;
     this.#builtins = builtins;
     this.#globalNames = Object.keys(globals);
     this.#globalValues = Object.values(globals);
@@ -69,7 +75,7 @@ class FetchletEvaluator implements ModuleEvaluator {
     module: Readonly<EvaluatedModuleNode>,
   ): Promise<void> {
     try {
-      await this.#evaluate(context, code);
+      await this.#track(this.#evaluate(context, code));
     } catch (error) {
       // The engines' stacks name no file for evaluated code, so the error
       // names the module whose evaluation failed.
@@ -223,18 +229,40 @@ export function devServer(
   }
   let runner: ModuleRunner | undefined;
   let version: number | undefined;
+  /** Module requests and evaluations of `runner` that have not settled. */
+  let unfinished = new Set<Promise<unknown>>();
 
-  async function load(): Promise<Record<string, unknown>> {
-    runner ??= new ModuleRunner(
+  function createRunner(): ModuleRunner {
+    const pending = new Set<Promise<unknown>>();
+    unfinished = pending;
+    const track: Track = (work) => {
+      pending.add(work);
+      const settle = () => pending.delete(work);
+      work.then(settle, settle);
+      return work;
+    };
+    return new ModuleRunner(
       {
         transport: {
-          invoke: (payload) => post("/@fetchlet/invoke", payload),
+          invoke: (payload) => track(post("/@fetchlet/invoke", payload)),
         },
         hmr: false,
         sourcemapInterceptor: false,
       },
-      new FetchletEvaluator(builtins, globals),
+      new FetchletEvaluator(builtins, globals, track),
     );
+  }
+
+  async function load(): Promise<Record<string, unknown>> {
+    // An invocation that ends while it imports a module, as when its client
+    // leaves, takes its requests to Vite with it: they never settle. The
+    // runner would make every later import of that module wait for them, and
+    // clearing its cache keeps them, so a new runner takes over. An instance
+    // runs one invocation at a time, so none of them is still in use.
+    if (unfinished.size > 0) {
+      runner = undefined;
+    }
+    runner ??= createRunner();
     const update = await post<UpdateResult>("/@fetchlet/updates", { since: version ?? null });
     if (version !== undefined && update.reset) {
       // Vite reloaded the environment, as when it optimized dependencies again.
