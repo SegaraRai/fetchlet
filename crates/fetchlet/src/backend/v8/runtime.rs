@@ -11,31 +11,25 @@ use crate::backend::{Check, CodeCache, Script};
 use crate::bridge::GuestLink;
 use crate::execution::{
     FLUSH_REJECTIONS, HOST_BOOTSTRAP, Interrupt, Interrupted, LOOP_STEP, LoopState, PRELUDE,
-    SEAL_HOST, WakeSignal, described, invocation, observed, settled,
+    SEAL_HOST, WakeSignal, described, observed, settled,
 };
-use crate::{Error, Instance, JsError};
+use crate::{Error, JsError};
 
 /// The engine name compiled code is cached under.
 const ENGINE: &str = "v8";
 
 /// Run a script as `JsRuntime::execute_script` does, consuming the
 /// application's code cache for it when another instance made one. Without
-/// one, or when V8 refuses it, the script compiles from source and its cache
+/// that, or when V8 refuses it, the script compiles from source and its cache
 /// is made after it ran, so that it holds the functions the run compiled
 /// too: V8 compiles a function only when it is first called.
 fn execute_script(
     runtime: &mut JsRuntime,
-    cache: Option<&CodeCache>,
+    cache: &CodeCache,
     script: Script,
     name: &'static str,
     source: &str,
 ) -> Result<()> {
-    let Some(cache) = cache else {
-        runtime
-            .execute_script(name, source.to_owned())
-            .map_err(|error| reported(*error))?;
-        return Ok(());
-    };
     let cached = cache.get(ENGINE, script);
     deno_core::scope!(scope, runtime);
     let code = v8::String::new(scope, source).ok_or_else(|| anyhow!("{name} is too long"))?;
@@ -212,7 +206,7 @@ impl V8Runtime {
     pub(super) fn new(
         source: &str,
         check: &Check,
-        cache: Option<&CodeCache>,
+        cache: &CodeCache,
         host: GuestLink,
         options: &V8Options,
         heap: Option<usize>,
@@ -251,7 +245,7 @@ impl V8Runtime {
         runtime: &mut JsRuntime,
         source: &str,
         check: &Check,
-        cache: Option<&CodeCache>,
+        cache: &CodeCache,
         host: GuestLink,
     ) -> Result<WakeSignal> {
         // fetchlet drives microtasks itself rather than through deno_core's
@@ -308,17 +302,11 @@ impl V8Runtime {
     }
 }
 
-impl Instance for V8Runtime {
-    fn is_reusable(&self) -> bool {
+impl V8Runtime {
+    pub(super) fn is_reusable(&self) -> bool {
         self.reusable
     }
 
-    async fn call_json(&mut self, export: &str, args: &[Value]) -> Result<Value> {
-        self.evaluate(invocation(export, args)?).await
-    }
-}
-
-impl V8Runtime {
     /// Evaluate an invocation expression and drive its Promise to completion.
     /// The invocation script owns timer and response-body cleanup.
     pub(super) async fn evaluate(&mut self, expression: String) -> Result<Value> {

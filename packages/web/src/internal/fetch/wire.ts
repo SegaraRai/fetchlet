@@ -8,12 +8,12 @@ export interface WireRequest {
   headers: Array<[string, string]>;
   /**
    * Bytes as a Uint8Array from the fetchlet App host, or a number array from
-   * `FetchApp`. The App host passes a body that is still arriving as a stream.
+   * a caller that passes JSON, such as `App::call_json`. The App host passes a body that is still arriving as a stream.
    */
   body: ReadableStream<Uint8Array> | Uint8Array | number[] | null;
   /**
-   * Aborted by the fetchlet App host when the client goes away. Hosts that
-   * pass JSON, such as `FetchApp`, give none, and the request's signal never
+   * Aborted by the fetchlet App host when the client goes away. Callers that
+   * pass JSON give none, and the request's signal never
    * aborts.
    */
   signal?: AbortSignal;

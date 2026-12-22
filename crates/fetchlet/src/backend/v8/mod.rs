@@ -6,4 +6,4 @@ mod watchdog;
 mod worker;
 
 pub use options::{MIN_V8_HEAP_LIMIT_BYTES, V8Options};
-pub use worker::V8;
+pub(crate) use worker::V8;

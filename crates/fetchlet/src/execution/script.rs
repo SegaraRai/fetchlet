@@ -1,15 +1,7 @@
-/// Call an exported function. The invocation ends when its Promise settles.
-pub(crate) fn invocation(export: &str, args: &[serde_json::Value]) -> anyhow::Result<String> {
-    let export_name = serde_json::to_string(export)?;
-    let arguments = parsed(args)?;
-    Ok(format!(
-        "globalThis.__fetchletInvocation.call({export_name}, {arguments}, false)"
-    ))
-}
-
-/// Call an exported function with resources placed in its arguments: each
+/// Call an exported function, with resources placed in its arguments: each
 /// byte array and lent channel, by its path in the arguments and its
-/// handle, becomes a `Uint8Array` or a channel object there. The result is
+/// handle, becomes a `Uint8Array` or a channel object there. The invocation ends
+/// when its Promise settles, and the result is
 /// `{ value, bytes? }`, with the layout of the byte arrays JavaScript left
 /// out of the value's JSON.
 #[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
@@ -31,27 +23,17 @@ pub(crate) fn placed_invocation(
         .collect();
     let places = serde_json::json!({ "bytes": bytes, "channels": channels });
     Ok(format!(
-        "globalThis.__fetchletInvocation.call({export_name}, {arguments}, false, {places}, true)"
+        "globalThis.__fetchletInvocation.call({export_name}, {arguments}, false, {places})"
     ))
 }
 
 /// Call a Fetch handler that may leave its response body open for streaming.
 #[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
 pub(crate) fn fetch_invocation(export: &str, args: &[serde_json::Value]) -> anyhow::Result<String> {
-    export_invocation(export, args, true)
-}
-
-#[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
-fn export_invocation(
-    export: &str,
-    args: &[serde_json::Value],
-    stream_response_body: bool,
-) -> anyhow::Result<String> {
     let export_name = serde_json::to_string(export)?;
     let arguments = parsed(args)?;
-
     Ok(format!(
-        "globalThis.__fetchletInvocation.call({export_name}, {arguments}, {stream_response_body})"
+        "globalThis.__fetchletInvocation.call({export_name}, {arguments}, true)"
     ))
 }
 

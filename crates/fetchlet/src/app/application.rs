@@ -18,8 +18,8 @@ use crate::host::GuestEnd;
 use crate::placed::{ByteLayout, Placed};
 use crate::wire::{WireRequest, WireResponse};
 use crate::{
-    Backend, Body, Call, CallOutput, Context, Error, HeldConnection, HostServices, Instance,
-    LimitKind, Limits, Request, Response, Result, ServerWebSocket,
+    Backend, Body, Call, CallOutput, Context, Error, HeldConnection, HostServices, LimitKind,
+    Limits, Request, Response, Result, ServerWebSocket,
 };
 
 /// What `invokeExport` returns for a call: the result's JSON, with `null`

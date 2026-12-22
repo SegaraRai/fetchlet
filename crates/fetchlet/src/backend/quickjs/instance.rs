@@ -9,15 +9,15 @@ use serde_json::Value;
 
 use super::QuickJsOptions;
 use super::heap::HeapLimit;
+use crate::JsError;
 use crate::backend::{CodeCache, Script, Startup};
 use crate::bridge::GuestLink;
 use crate::execution::{
     FLUSH_REJECTIONS, HOST_BOOTSTRAP, Interrupt, Interrupted, LOOP_STEP, LoopState, PRELUDE,
-    SEAL_HOST, STACK_TRACE, WakeSignal, described, invocation, observed, settled,
+    SEAL_HOST, STACK_TRACE, WakeSignal, described, observed, settled,
 };
-use crate::{Instance, JsError};
 
-pub struct QuickJs {
+pub(crate) struct QuickJs {
     // Owns the runtime as well.
     context: Context,
     wake: WakeSignal,
@@ -26,14 +26,6 @@ pub struct QuickJs {
 }
 
 impl QuickJs {
-    pub fn new(source: &str) -> Result<Self> {
-        Self::with_options(source, QuickJsOptions::default())
-    }
-
-    pub fn with_options(source: &str, options: QuickJsOptions) -> Result<Self> {
-        Self::with_host(&Startup::unchecked(source), GuestLink::default(), options)
-    }
-
     pub(crate) fn with_host(
         startup: &Startup<'_>,
         host: GuestLink,
@@ -89,7 +81,7 @@ impl QuickJs {
                 "__fetchletHost",
                 Func::from(move |operation: String, input: String| host.dispatch(operation, input)),
             )?;
-            let cache = startup.code_cache().map(|cache| &**cache);
+            let cache = startup.code_cache();
             context.eval::<(), _>(STACK_TRACE)?;
             evaluate_script(&context, cache, Script::Prelude, PRELUDE)?;
             evaluate_script(&context, cache, Script::Bridge, HOST_BOOTSTRAP)?;
@@ -120,17 +112,11 @@ impl QuickJs {
     }
 }
 
-impl Instance for QuickJs {
-    fn is_reusable(&self) -> bool {
+impl QuickJs {
+    pub(crate) fn is_reusable(&self) -> bool {
         !self.poisoned
     }
 
-    async fn call_json(&mut self, export: &str, args: &[Value]) -> Result<Value> {
-        self.evaluate_until(invocation(export, args)?, None).await
-    }
-}
-
-impl QuickJs {
     /// Evaluate an invocation expression and drive its Promise to completion,
     /// stopping JavaScript still running at `deadline`, or running past the
     /// busy timeout without returning to the loop, with [`Interrupted`]. A
@@ -285,12 +271,12 @@ const ENGINE: &str = "quickjs";
 /// compiling it and keeping its bytecode otherwise.
 fn evaluate_script(
     ctx: &Ctx<'_>,
-    cache: Option<&CodeCache>,
+    cache: &CodeCache,
     script: Script,
     source: &str,
 ) -> rquickjs::Result<()> {
     let raw = ctx.as_raw().as_ptr();
-    let function = match cache.and_then(|cache| cache.get(ENGINE, script)) {
+    let function = match cache.get(ENGINE, script) {
         // SAFETY: the bytes are what `JS_WriteObject` wrote for this script
         // in this process, with this QuickJS, so they are well formed.
         Some(code) => unsafe {
@@ -303,9 +289,7 @@ fn evaluate_script(
         },
         None => {
             let function = compile_script(raw, source);
-            if let Some(cache) = cache
-                && !is_exception(function)
-            {
+            if !is_exception(function) {
                 keep_bytecode(ctx, cache, script, function);
             }
             function

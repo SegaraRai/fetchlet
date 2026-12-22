@@ -299,14 +299,6 @@ impl ProcessEngine {
         .await
     }
 
-    pub async fn call_json(&mut self, export: &str, args: &[Value]) -> anyhow::Result<Value> {
-        self.run(Frame::Call {
-            export: export.to_owned(),
-            args: args.to_vec(),
-        })
-        .await
-    }
-
     /// Send one evaluation and wait for its outcome, forwarding wakes. If
     /// the caller drops this future, at a deadline or on cancellation, the
     /// child ends with it.

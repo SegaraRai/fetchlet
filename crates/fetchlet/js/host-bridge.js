@@ -893,18 +893,18 @@
 	async function invokeExport(exportName, argumentsList, streamResponseBody, places = {
 		bytes: [],
 		channels: []
-	}, resultBytes = false) {
+	}) {
 		globalThis.__fetchletAsyncContext?.set(void 0);
 		const exports = globalThis.fetchletExports;
 		let invocationRemainsOpen = false;
-		responseBodyRegistry.beginCall(streamResponseBody === true);
+		responseBodyRegistry.beginCall(streamResponseBody);
 		channelRegistry.closeAll();
 		try {
 			if (!Object.hasOwn(exports, exportName)) throw new CallFailure("unknownExport", exportName);
 			const exportedFunction = exports[exportName];
 			if (typeof exportedFunction !== "function") throw new CallFailure("unknownExport", exportName);
 			placeArguments(argumentsList, places);
-			if (streamResponseBody === true) {
+			if (streamResponseBody) {
 				const request = argumentsList[0];
 				if (typeof globalThis.AbortController === "function" && request !== null) {
 					requestAbort = new globalThis.AbortController();
@@ -917,24 +917,20 @@
 				}
 			}
 			let result = await exportedFunction(...argumentsList);
-			if (streamResponseBody === true) {
-				const body = result?.body;
-				if (ArrayBuffer.isView(body) || body instanceof ArrayBuffer) {
-					const bytes = ArrayBuffer.isView(body) ? new Uint8Array(body.buffer, body.byteOffset, body.byteLength) : new Uint8Array(body);
-					result = {
-						...result,
-						body: putBytes(bytes)
-					};
-				}
+			if (!streamResponseBody) return callResult(result);
+			const body = result?.body;
+			if (ArrayBuffer.isView(body) || body instanceof ArrayBuffer) {
+				const bytes = ArrayBuffer.isView(body) ? new Uint8Array(body.buffer, body.byteOffset, body.byteLength) : new Uint8Array(body);
+				result = {
+					...result,
+					body: putBytes(bytes)
+				};
 			}
-			if (resultBytes) return callResult(result);
 			const serializedResult = JSON.stringify(result);
 			if (serializedResult === void 0) throw new CallFailure("invalidResult", "the result is not JSON serializable");
-			if (streamResponseBody === true) {
-				const bodyOpen = responseBodyRegistry.retain(result?.stream);
-				const connectionOpen = channelRegistry.retain(result?.upgrade);
-				invocationRemainsOpen = bodyOpen || connectionOpen;
-			}
+			const bodyOpen = responseBodyRegistry.retain(result?.stream);
+			const connectionOpen = channelRegistry.retain(result?.upgrade);
+			invocationRemainsOpen = bodyOpen || connectionOpen;
 			return serializedResult;
 		} finally {
 			responseBodyRegistry.endCall();

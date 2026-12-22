@@ -11,10 +11,9 @@ use tokio::sync::oneshot;
 use super::runtime::V8Runtime;
 use super::watchdog::{IsolateSlot, Watchdog};
 use super::{V8Options, flags};
-use crate::Instance;
 use crate::backend::Startup;
 use crate::bridge::GuestLink;
-use crate::execution::{Interrupt, Interrupted, WakeSignal, invocation};
+use crate::execution::{Interrupt, Interrupted, WakeSignal};
 
 struct Call {
     expression: String,
@@ -25,7 +24,7 @@ struct Call {
 }
 
 /// The worker owns its isolate and exchanges JSON values with the caller.
-pub struct V8 {
+pub(crate) struct V8 {
     sender: mpsc::Sender<Option<Call>>,
     worker: Option<JoinHandle<()>>,
     isolate: v8::IsolateHandle,
@@ -38,14 +37,6 @@ pub struct V8 {
 }
 
 impl V8 {
-    pub fn new(source: &str) -> Result<Self> {
-        Self::with_options(source, V8Options::default())
-    }
-
-    pub fn with_options(source: &str, options: V8Options) -> Result<Self> {
-        Self::with_host(&Startup::unchecked(source), GuestLink::default(), options)
-    }
-
     pub(crate) fn with_host(
         startup: &Startup<'_>,
         host: GuestLink,
@@ -56,7 +47,7 @@ impl V8 {
         let wake = host.wake_signal();
         let source = startup.source().to_owned();
         let check = startup.check().clone();
-        let code_cache = startup.code_cache().cloned();
+        let code_cache = startup.shared_code_cache();
         let interrupt = startup.interrupt();
         let slot = IsolateSlot::default();
         let watchdog = Watchdog::start(&interrupt, startup.startup_timeout(), &slot)?;
@@ -84,7 +75,7 @@ impl V8 {
             let loaded = V8Runtime::new(
                 &source,
                 &check,
-                code_cache.as_deref(),
+                &code_cache,
                 host,
                 &options,
                 heap,
@@ -142,17 +133,11 @@ impl V8 {
     }
 }
 
-impl Instance for V8 {
-    fn is_reusable(&self) -> bool {
+impl V8 {
+    pub(crate) fn is_reusable(&self) -> bool {
         !self.poisoned
     }
 
-    async fn call_json(&mut self, export: &str, args: &[Value]) -> Result<Value> {
-        self.evaluate_until(invocation(export, args)?, None).await
-    }
-}
-
-impl V8 {
     /// Evaluate an invocation expression on the isolate's worker thread.
     /// The caller's timer terminates the isolate at `deadline` by dropping
     /// the call; the watchdog terminates it past the busy timeout, or at

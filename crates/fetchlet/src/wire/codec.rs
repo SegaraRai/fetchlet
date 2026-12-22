@@ -1,11 +1,17 @@
 use http::Method;
-use http::{HeaderName, HeaderValue, StatusCode};
-use serde::{Deserialize, Serialize};
 
-use super::byte_store::{BodyTransfer, BridgeBytes, WireBytes};
 use crate::config::check_limit;
-use crate::{Body, Error, LimitKind, Limits, Request, Response, Result};
+use crate::{Error, LimitKind, Result};
 
+#[cfg(any(fetchlet_web, test))]
+use {
+    super::byte_store::{BodyTransfer, BridgeBytes, WireBytes},
+    crate::{Body, Limits, Request, Response},
+    http::{HeaderName, HeaderValue, StatusCode},
+    serde::{Deserialize, Serialize},
+};
+
+#[cfg(any(fetchlet_web, test))]
 /// Internal byte and header-pair representation for the JavaScript bridge.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -19,6 +25,7 @@ pub(crate) struct WireRequest {
     pub stream: Option<u64>,
 }
 
+#[cfg(any(fetchlet_web, test))]
 #[derive(Debug, Serialize, Deserialize)]
 pub(crate) struct WireResponse {
     pub status: u16,
@@ -74,6 +81,7 @@ pub(crate) fn validate_headers(
     Ok(())
 }
 
+#[cfg(any(fetchlet_web, test))]
 pub(super) fn headers_from_wire(
     pairs: Vec<(String, String)>,
     limit: Option<usize>,
@@ -98,14 +106,8 @@ pub(super) fn headers_from_wire(
     Ok(headers)
 }
 
+#[cfg(any(fetchlet_web, test))]
 impl WireRequest {
-    #[cfg(any(
-        feature = "boa",
-        feature = "quickjs",
-        feature = "v8",
-        feature = "fuzzing",
-        test
-    ))]
     pub fn into_http(self, limits: &Limits, bytes: &mut impl BridgeBytes) -> Result<Request> {
         check_limit(limits.url_bytes, self.url.len(), LimitKind::UrlBytes)?;
         if self.stream.is_some() {
@@ -142,6 +144,7 @@ impl WireRequest {
         Ok(request)
     }
 
+    #[cfg(any(feature = "boa", feature = "quickjs", feature = "v8", test))]
     pub async fn from_http(
         request: Request,
         limits: &Limits,
@@ -202,7 +205,9 @@ impl WireRequest {
     }
 }
 
+#[cfg(any(fetchlet_web, test))]
 impl WireResponse {
+    #[cfg(any(feature = "boa", feature = "quickjs", feature = "v8", test))]
     pub fn into_http(self, limits: &Limits, bytes: &mut impl BridgeBytes) -> Result<Response> {
         let body = bytes.receive(self.body)?;
         check_limit(
@@ -232,13 +237,6 @@ impl WireResponse {
         Ok(response)
     }
 
-    #[cfg(any(
-        feature = "boa",
-        feature = "quickjs",
-        feature = "v8",
-        feature = "fuzzing",
-        test
-    ))]
     pub fn from_http(
         response: Response,
         limits: &Limits,

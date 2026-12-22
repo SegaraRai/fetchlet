@@ -82,26 +82,25 @@ function callResult(result: unknown): string {
 // Call an exported function. With streamResponseBody, it is a Fetch
 // handler: its request body arrives through the byte store or as a Rust
 // body source, and a response body it leaves open keeps the invocation,
-// with its timers, open until Rust finishes or cancels that body. Byte
-// arrays and channels Rust placed in a call's arguments become Uint8Arrays
-// and channel objects there. With resultBytes, the result's byte arrays
-// travel beside its JSON (callResult).
+// with its timers, open until Rust finishes or cancels that body. Otherwise
+// byte arrays and channels Rust placed in the arguments become Uint8Arrays
+// and channel objects there, and the byte arrays of the result travel beside
+// its JSON (callResult).
 export async function invokeExport(
   exportName: string,
   argumentsList: unknown[],
-  streamResponseBody?: boolean,
+  streamResponseBody: boolean,
   places: CallPlaces = {
     bytes: [],
     channels: [],
   },
-  resultBytes = false,
 ): Promise<string> {
   // Each invocation starts in the empty async context, whatever the
   // previous one left current.
   globalThis.__fetchletAsyncContext?.set(undefined);
   const exports = globalThis.fetchletExports;
   let invocationRemainsOpen = false;
-  responseBodyRegistry.beginCall(streamResponseBody === true);
+  responseBodyRegistry.beginCall(streamResponseBody);
   channelRegistry.closeAll();
 
   try {
@@ -115,7 +114,7 @@ export async function invokeExport(
     }
     placeArguments(argumentsList, places);
 
-    if (streamResponseBody === true) {
+    if (streamResponseBody) {
       const request = argumentsList[0] as InvocationRequest | null;
       if (typeof globalThis.AbortController === "function" && request !== null) {
         requestAbort = new globalThis.AbortController();
@@ -131,21 +130,19 @@ export async function invokeExport(
     }
 
     let result = (await exportedFunction(...argumentsList)) as InvocationResult | null | undefined;
-    if (streamResponseBody === true) {
-      // Hand a typed-array response body to Rust through the byte store.
-      const body = result?.body;
-      if (ArrayBuffer.isView(body) || body instanceof ArrayBuffer) {
-        const bytes = ArrayBuffer.isView(body)
-          ? new Uint8Array(body.buffer, body.byteOffset, body.byteLength)
-          : new Uint8Array(body);
-        result = {
-          ...result,
-          body: putBytes(bytes),
-        };
-      }
-    }
-    if (resultBytes) {
+    if (!streamResponseBody) {
       return callResult(result);
+    }
+    // Hand a typed-array response body to Rust through the byte store.
+    const body = result?.body;
+    if (ArrayBuffer.isView(body) || body instanceof ArrayBuffer) {
+      const bytes = ArrayBuffer.isView(body)
+        ? new Uint8Array(body.buffer, body.byteOffset, body.byteLength)
+        : new Uint8Array(body);
+      result = {
+        ...result,
+        body: putBytes(bytes),
+      };
     }
     const serializedResult = JSON.stringify(result);
 
@@ -155,11 +152,9 @@ export async function invokeExport(
 
     // Only the body or the upgrade the result hands to the host stays open
     // with the invocation.
-    if (streamResponseBody === true) {
-      const bodyOpen = responseBodyRegistry.retain(result?.stream);
-      const connectionOpen = channelRegistry.retain(result?.upgrade);
-      invocationRemainsOpen = bodyOpen || connectionOpen;
-    }
+    const bodyOpen = responseBodyRegistry.retain(result?.stream);
+    const connectionOpen = channelRegistry.retain(result?.upgrade);
+    invocationRemainsOpen = bodyOpen || connectionOpen;
     return serializedResult;
   } finally {
     responseBodyRegistry.endCall();

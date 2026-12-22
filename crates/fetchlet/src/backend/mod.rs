@@ -13,17 +13,21 @@ mod v8;
 pub use selection::Backend;
 
 #[cfg(feature = "boa")]
-pub use boa::{Boa, BoaOptions};
+pub use boa::BoaOptions;
 #[cfg(feature = "quickjs")]
-pub use quickjs::{QuickJs, QuickJsOptions};
+pub use quickjs::QuickJsOptions;
 #[cfg(feature = "v8")]
-pub use v8::{MIN_V8_HEAP_LIMIT_BYTES, V8, V8Options};
+pub use v8::{MIN_V8_HEAP_LIMIT_BYTES, V8Options};
 
 pub(crate) use code_cache::CodeCache;
 pub(crate) use engine::Engine;
 pub(crate) use startup::Startup;
 
+#[cfg(feature = "boa")]
+pub(crate) use boa::Boa;
 #[cfg(any(feature = "quickjs", feature = "v8"))]
 pub(crate) use code_cache::Script;
+#[cfg(feature = "quickjs")]
+pub(crate) use quickjs::QuickJs;
 #[cfg(feature = "v8")]
-pub(crate) use startup::Check;
+pub(crate) use {startup::Check, v8::V8};

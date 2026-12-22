@@ -5,7 +5,7 @@ use serde_json::Value;
 use super::{Backend, CodeCache, Startup};
 use crate::bridge::GuestLink;
 use crate::execution::execution_error;
-use crate::{Instance, Limits, Module, Result};
+use crate::{Limits, Module, Result};
 
 pub(crate) enum Engine {
     #[cfg(feature = "quickjs")]
@@ -80,25 +80,8 @@ impl Engine {
             Self::Process(engine) => engine.evaluate(expression, deadline).await,
         }
     }
-}
 
-impl Instance for Engine {
-    async fn call_json(&mut self, export: &str, args: &[Value]) -> anyhow::Result<Value> {
-        #[cfg(feature = "operation-counts")]
-        crate::diagnostics::record("engine.call", export.len(), 0);
-        match self {
-            #[cfg(feature = "quickjs")]
-            Self::QuickJs(engine) => engine.call_json(export, args).await,
-            #[cfg(feature = "boa")]
-            Self::Boa(engine) => engine.call_json(export, args).await,
-            #[cfg(feature = "v8")]
-            Self::V8(engine) => engine.call_json(export, args).await,
-            #[cfg(fetchlet_process)]
-            Self::Process(engine) => engine.call_json(export, args).await,
-        }
-    }
-
-    fn is_reusable(&self) -> bool {
+    pub(crate) fn is_reusable(&self) -> bool {
         match self {
             #[cfg(feature = "quickjs")]
             Self::QuickJs(engine) => engine.is_reusable(),

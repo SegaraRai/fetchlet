@@ -17,15 +17,14 @@ use boa_gc::{Finalize, Trace};
 use serde_json::Value;
 
 use super::{BoaOptions, array_buffer, stack_trace};
-use crate::Instance;
 use crate::backend::Startup;
 use crate::bridge::GuestLink;
 use crate::execution::{
     FLUSH_REJECTIONS, HOST_BOOTSTRAP, Interrupt, Interrupted, LOOP_STEP, LoopState, PRELUDE,
-    SEAL_HOST, STACK_TRACE, WakeSignal, described, invocation, observed, settled,
+    SEAL_HOST, STACK_TRACE, WakeSignal, described, observed, settled,
 };
 
-pub struct Boa {
+pub(crate) struct Boa {
     context: Context,
     interrupt: Interrupt,
     poisoned: bool,
@@ -37,14 +36,6 @@ pub struct Boa {
 struct BoaHost(GuestLink, Interrupt);
 
 impl Boa {
-    pub fn new(source: &str) -> Result<Self> {
-        Self::with_host(
-            &Startup::unchecked(source),
-            GuestLink::default(),
-            BoaOptions::default(),
-        )
-    }
-
     pub(crate) fn with_host(
         startup: &Startup<'_>,
         host: GuestLink,
@@ -165,17 +156,11 @@ fn module_error(error: JsError, context: &mut Context) -> anyhow::Error {
     }
 }
 
-impl Instance for Boa {
-    fn is_reusable(&self) -> bool {
+impl Boa {
+    pub(crate) fn is_reusable(&self) -> bool {
         !self.poisoned
     }
 
-    async fn call_json(&mut self, export: &str, args: &[Value]) -> Result<Value> {
-        self.evaluate_until(invocation(export, args)?, None).await
-    }
-}
-
-impl Boa {
     /// Evaluate an invocation expression and drive its Promise to completion,
     /// stopping JavaScript at its next promise job or host call once
     /// `deadline` or the busy timeout passes, with [`Interrupted`]. Boa has

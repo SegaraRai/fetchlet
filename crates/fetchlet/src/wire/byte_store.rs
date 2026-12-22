@@ -8,9 +8,8 @@ use crate::{Body, Error, LimitKind, Result};
 /// Body bytes in a bridge message.
 ///
 /// Engines with a byte store exchange a handle, so bodies cross the bridge as
-/// native typed arrays instead of JSON. Inline number arrays remain the
-/// representation for calls that have no invocation store (`FetchApp`), and
-/// are accepted from handlers that build wire messages by hand.
+/// native typed arrays instead of JSON. Inline number arrays are accepted
+/// from handlers that build wire messages by hand.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub(crate) enum WireBytes {
@@ -25,16 +24,6 @@ impl Default for WireBytes {
 }
 
 /// How a body that is not in memory reaches JavaScript.
-#[cfg_attr(
-    not(any(
-        feature = "boa",
-        feature = "quickjs",
-        feature = "v8",
-        feature = "fuzzing",
-        test
-    )),
-    allow(dead_code)
-)]
 pub(crate) enum BodyTransfer {
     /// JavaScript reads the body on demand through this body source id.
     Stream(u64),
@@ -42,8 +31,8 @@ pub(crate) enum BodyTransfer {
     Collect(Body),
 }
 
-/// How a wire conversion moves body bytes across the bridge: inline in the
-/// JSON ([`InlineBytes`]), or by handles into an invocation's byte store.
+/// How a wire conversion moves body bytes across the bridge: by handles into
+/// an invocation's byte store.
 pub(crate) trait BridgeBytes {
     /// Make bytes available to JavaScript.
     fn send(&mut self, bytes: Bytes) -> Result<WireBytes>;
@@ -61,9 +50,11 @@ pub(crate) trait BridgeBytes {
     }
 }
 
-/// Inline JSON arrays only, for calls without an invocation byte store.
+/// Inline JSON arrays only, to test conversions without a byte store.
+#[cfg(test)]
 pub(crate) struct InlineBytes;
 
+#[cfg(test)]
 impl BridgeBytes for InlineBytes {
     fn send(&mut self, bytes: Bytes) -> Result<WireBytes> {
         Ok(WireBytes::Inline(bytes.to_vec()))
@@ -97,16 +88,6 @@ pub(crate) const GUEST_HANDLES_END: u64 = 1 << 53;
 /// handle, so at most one guest buffer waits at a time: storing another drops
 /// an untaken one. Guest code therefore cannot keep memory outside the engine
 /// heap. Buffers from Rust are bounded by the body budgets of their sources.
-#[cfg_attr(
-    not(any(
-        feature = "quickjs",
-        feature = "boa",
-        feature = "v8",
-        feature = "fuzzing",
-        test
-    )),
-    allow(dead_code)
-)]
 #[derive(Default)]
 pub(crate) struct ByteStore {
     next: u64,
@@ -114,16 +95,6 @@ pub(crate) struct ByteStore {
     guest: Option<u64>,
 }
 
-#[cfg_attr(
-    not(any(
-        feature = "quickjs",
-        feature = "boa",
-        feature = "v8",
-        feature = "fuzzing",
-        test
-    )),
-    allow(dead_code)
-)]
 impl ByteStore {
     pub fn put(&mut self, bytes: Bytes) -> Result<u64> {
         self.next = self

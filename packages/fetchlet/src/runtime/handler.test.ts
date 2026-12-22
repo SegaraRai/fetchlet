@@ -30,7 +30,7 @@ describe("createFetchHandler", () => {
     expect(seen).toStrictEqual(["POST", "https://app.test/path?q=1", "yes", "body", "context"]);
   });
 
-  test("accepts a body as a number array, as FetchApp sends it", async () => {
+  test("accepts a body as a number array, as a JSON call sends it", async () => {
     const handle = createFetchHandler(
       async (request: Request) => new Response(await request.text()),
     );

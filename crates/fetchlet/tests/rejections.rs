@@ -7,13 +7,17 @@
 use anyhow::Result;
 use serde_json::{Value, json};
 
-use fetchlet::Instance;
+use fetchlet::{App, Backend, Module};
 
 const SOURCE: &str = include_str!("fixtures/rejections.js");
 
+fn app(backend: Backend) -> fetchlet::Result<App> {
+    App::builder(backend).module(Module::new(SOURCE)).build()
+}
+
 /// The tracked rejections since the last call, and whether a flush followed
 /// the last of them. A flush from the previous call's end may come first.
-async fn take_log(instance: &mut impl Instance) -> Result<(Vec<Value>, bool)> {
+async fn take_log(instance: &mut App) -> Result<(Vec<Value>, bool)> {
     let log = instance.call_json("takeLog", &[]).await?;
     let log = log.as_array().cloned().unwrap_or_default();
     let flush = json!(["flush"]);
@@ -26,7 +30,7 @@ async fn take_log(instance: &mut impl Instance) -> Result<(Vec<Value>, bool)> {
     Ok((tracked, flushed))
 }
 
-async fn rejections(mut instance: impl Instance) -> Result<()> {
+async fn rejections(mut instance: App) -> Result<()> {
     take_log(&mut instance).await?;
 
     instance.call_json("unhandled", &[]).await?;
@@ -65,10 +69,10 @@ async fn rejections(mut instance: impl Instance) -> Result<()> {
 #[tokio::test(flavor = "current_thread")]
 async fn every_engine_reports_rejections_to_the_profile() -> Result<()> {
     #[cfg(feature = "quickjs")]
-    rejections(fetchlet::QuickJs::new(SOURCE)?).await?;
+    rejections(app(Backend::quickjs())?).await?;
     #[cfg(feature = "boa")]
-    rejections(fetchlet::Boa::new(SOURCE)?).await?;
+    rejections(app(Backend::boa())?).await?;
     #[cfg(feature = "v8")]
-    rejections(fetchlet::V8::new(SOURCE)?).await?;
+    rejections(app(Backend::v8())?).await?;
     Ok(())
 }

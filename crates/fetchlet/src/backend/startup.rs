@@ -17,7 +17,7 @@ use crate::{Error, JsError, Limits, Module, Requirements, Result};
 pub(crate) struct Startup<'a> {
     source: &'a str,
     check: Check,
-    code_cache: Option<Arc<CodeCache>>,
+    code_cache: Arc<CodeCache>,
     /// `Limits::busy_timeout`, for the instance's interrupt.
     busy_timeout: Option<Duration>,
     /// `Limits::startup_timeout`.
@@ -42,26 +42,10 @@ impl<'a> Startup<'a> {
                 engine: backend.engine_name(),
                 probe: probe_script(requirements),
             },
-            code_cache: Some(code_cache),
+            code_cache,
             busy_timeout: limits.busy_timeout,
             startup_timeout: limits.startup_timeout,
             heap_bytes: limits.heap_bytes,
-        }
-    }
-
-    /// A module evaluated without requirements, for engines built directly.
-    pub fn unchecked(source: &'a str) -> Self {
-        Self {
-            source,
-            check: Check {
-                unmet: Vec::new(),
-                engine: "",
-                probe: None,
-            },
-            code_cache: None,
-            busy_timeout: None,
-            startup_timeout: None,
-            heap_bytes: None,
         }
     }
 
@@ -90,16 +74,22 @@ impl<'a> Startup<'a> {
         self.startup_timeout
     }
 
-    /// `Limits::heap_bytes`, None for an engine built directly.
+    /// `Limits::heap_bytes`.
     #[cfg_attr(not(any(feature = "quickjs", feature = "v8")), allow(dead_code))]
     pub fn heap_bytes(&self) -> Option<usize> {
         self.heap_bytes
     }
 
-    /// The application's compiled code, None for an engine built directly.
-    #[cfg_attr(not(any(feature = "quickjs", feature = "v8")), allow(dead_code))]
-    pub fn code_cache(&self) -> Option<&Arc<CodeCache>> {
-        self.code_cache.as_ref()
+    /// The application's compiled code.
+    #[cfg_attr(not(feature = "quickjs"), allow(dead_code))]
+    pub fn code_cache(&self) -> &CodeCache {
+        &self.code_cache
+    }
+
+    /// As [`code_cache`](Self::code_cache), for an engine on another thread.
+    #[cfg(feature = "v8")]
+    pub fn shared_code_cache(&self) -> Arc<CodeCache> {
+        self.code_cache.clone()
     }
 }
 
@@ -244,8 +234,9 @@ mod tests {
 
     #[test]
     fn a_module_without_requirements_needs_no_probe() {
+        let backend = Backend::for_target("portable").unwrap();
         let module = Module::new("");
-        let startup = Startup::unchecked(module.source());
+        let startup = Startup::new(&module, &backend, Arc::default(), &Limits::default());
         assert!(startup.check().probe().is_none());
         assert!(startup.check().admit(None).is_ok());
     }

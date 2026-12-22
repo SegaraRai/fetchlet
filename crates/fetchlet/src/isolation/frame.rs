@@ -38,14 +38,8 @@ pub(crate) enum Frame {
         expression: String,
         timeout_micros: Option<u64>,
     },
-    /// A direct call of an export, as `Instance::call_json` makes it.
-    Call {
-        export: String,
-        args: Vec<Value>,
-    },
     /// The JSON reply of a host operation.
     Reply(String),
-    /// The handle of bytes the child put into the byte store.
     /// Bytes the child took from the byte store.
     Bytes(Result<Vec<u8>, Failure>),
     /// A host future the engine may wait on is ready.
@@ -193,7 +187,6 @@ impl Outcome {
 
 const INIT: u8 = 1;
 const EVALUATE: u8 = 2;
-const CALL: u8 = 3;
 const REPLY: u8 = 4;
 const DISCONNECTED: u8 = 5;
 const BYTES: u8 = 6;
@@ -210,12 +203,6 @@ const TAKE_BYTES: u8 = 25;
 struct EvaluatePayload {
     expression: String,
     timeout_micros: Option<u64>,
-}
-
-#[derive(Serialize, Deserialize)]
-struct CallPayload {
-    export: String,
-    args: Vec<Value>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -251,13 +238,6 @@ impl Frame {
                 json(&EvaluatePayload {
                     expression: expression.clone(),
                     timeout_micros: *timeout_micros,
-                }),
-            ),
-            Self::Call { export, args } => (
-                CALL,
-                json(&CallPayload {
-                    export: export.clone(),
-                    args: args.clone(),
                 }),
             ),
             Self::Reply(reply) => (REPLY, reply.as_bytes().to_vec()),
@@ -303,10 +283,6 @@ impl Frame {
                     expression,
                     timeout_micros,
                 }
-            }
-            CALL => {
-                let CallPayload { export, args } = parse(&payload)?;
-                Self::Call { export, args }
             }
             REPLY => Self::Reply(
                 String::from_utf8(payload)

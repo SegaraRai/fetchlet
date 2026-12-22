@@ -8,15 +8,19 @@
 use anyhow::Result;
 use serde_json::{Value, json};
 
-use fetchlet::Instance;
+use fetchlet::{App, Backend, Module};
 
 const SOURCE: &str = include_str!("fixtures/async-context.js");
 
-async fn call(instance: &mut impl Instance, export: &str) -> Result<Value> {
-    instance.call_json(export, &[]).await
+fn app(backend: Backend) -> fetchlet::Result<App> {
+    App::builder(backend).module(Module::new(SOURCE)).build()
 }
 
-async fn propagates(mut instance: impl Instance) -> Result<()> {
+async fn call(instance: &mut App, export: &str) -> Result<Value> {
+    Ok(instance.call_json(export, &[]).await?)
+}
+
+async fn propagates(mut instance: App) -> Result<()> {
     assert_eq!(call(&mut instance, "hasSlot").await?, json!(true));
     assert_eq!(
         call(&mut instance, "concurrentRuns").await?,
@@ -47,13 +51,13 @@ async fn propagates(mut instance: impl Instance) -> Result<()> {
 #[cfg(feature = "boa")]
 #[tokio::test(flavor = "current_thread")]
 async fn boa_propagates_async_context() -> Result<()> {
-    propagates(fetchlet::Boa::new(SOURCE)?).await
+    propagates(app(Backend::boa())?).await
 }
 
 #[cfg(feature = "v8")]
 #[tokio::test(flavor = "current_thread")]
 async fn v8_propagates_async_context() -> Result<()> {
-    propagates(fetchlet::V8::new(SOURCE)?).await
+    propagates(app(Backend::v8())?).await
 }
 
 /// QuickJS has no slot until quickjs-ng can carry a value through promise
@@ -61,7 +65,7 @@ async fn v8_propagates_async_context() -> Result<()> {
 #[cfg(feature = "quickjs")]
 #[tokio::test(flavor = "current_thread")]
 async fn quickjs_has_no_async_context_slot() -> Result<()> {
-    let mut instance = fetchlet::QuickJs::new(SOURCE)?;
+    let mut instance = app(Backend::quickjs())?;
     assert_eq!(call(&mut instance, "hasSlot").await?, json!(false));
     Ok(())
 }

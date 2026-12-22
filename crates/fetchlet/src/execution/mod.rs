@@ -1,4 +1,3 @@
-mod instance;
 mod timeout;
 
 #[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
@@ -16,7 +15,6 @@ mod scheduler;
 #[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
 mod script;
 
-pub use instance::Instance;
 pub(crate) use timeout::with_timeout;
 #[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
 pub(crate) use timeout::{deadline_after, with_deadline};
@@ -42,7 +40,7 @@ pub(crate) use script::STACK_TRACE;
 #[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
 pub(crate) use script::{
     BACKGROUND_SETTLE, FLUSH_REJECTIONS, HOST_BOOTSTRAP, LOOP_STEP, PRELUDE, ResponseBodyOperation,
-    SEAL_HOST, connection_invocation, fetch_invocation, invocation, observed, placed_invocation,
+    SEAL_HOST, connection_invocation, fetch_invocation, observed, placed_invocation,
     response_body_operation,
 };
 

@@ -28,13 +28,6 @@ pub(crate) enum GuestLink {
     Remote(std::sync::Arc<crate::isolation::RemoteLink>),
 }
 
-impl Default for GuestLink {
-    /// A bridge with no host services, for engines built directly.
-    fn default() -> Self {
-        Self::Local(HostBridge::default())
-    }
-}
-
 impl From<HostBridge> for GuestLink {
     fn from(bridge: HostBridge) -> Self {
         Self::Local(bridge)

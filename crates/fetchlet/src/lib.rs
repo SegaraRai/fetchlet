@@ -35,8 +35,7 @@ mod bridge;
 pub use call::{Call, CallOutput};
 pub use config::Limits;
 pub use error::{Error, Result};
-pub use execution::Instance;
-pub use fetch::{Body, FetchApp, Request, Response};
+pub use fetch::{Body, Request, Response};
 pub use host::{
     ChannelEnd, ChannelEvent, ChannelFuture, ChannelRequest, ChannelService, CloseFrame,
     ConsoleLevel, ConsoleMessage, Context, FetchPolicy, FetchService, FetchTransport,
@@ -77,8 +76,8 @@ pub use app::{App, AppBuilder, Module};
 #[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
 pub use backend::Backend;
 #[cfg(feature = "boa")]
-pub use backend::{Boa, BoaOptions};
-#[cfg(feature = "v8")]
-pub use backend::{MIN_V8_HEAP_LIMIT_BYTES, V8, V8Options};
+pub use backend::BoaOptions;
 #[cfg(feature = "quickjs")]
-pub use backend::{QuickJs, QuickJsOptions};
+pub use backend::QuickJsOptions;
+#[cfg(feature = "v8")]
+pub use backend::{MIN_V8_HEAP_LIMIT_BYTES, V8Options};

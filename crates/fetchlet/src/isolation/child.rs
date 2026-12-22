@@ -20,7 +20,7 @@ use crate::bridge::{Clock, GuestLink, encode_reply, fetch_limits_reply};
 use crate::config::check_limit;
 use crate::execution::WakeSignal;
 use crate::wire::{GUEST_HANDLES_END, GUEST_HANDLES_START};
-use crate::{Error, Instance, LimitKind, Limits, Module, Result};
+use crate::{Error, LimitKind, Limits, Module, Result};
 
 /// The first argument that starts an executable as an isolated instance.
 pub(crate) const CHILD_ARGUMENT: &str = "--fetchlet-isolated-instance";
@@ -116,7 +116,7 @@ fn serve(init: frame::Init) -> anyhow::Result<()> {
                         reader_wake.notify();
                         Ok(())
                     }
-                    command @ (Frame::Evaluate { .. } | Frame::Call { .. }) => {
+                    command @ Frame::Evaluate { .. } => {
                         // The parent tells each evaluation again whether its
                         // client went away.
                         reader_disconnected.store(false, Ordering::Release);
@@ -172,7 +172,6 @@ fn serve(init: frame::Init) -> anyhow::Result<()> {
                     timeout_micros.map(|micros| Instant::now() + Duration::from_micros(micros));
                 runtime.block_on(engine.evaluate(expression, deadline))
             }
-            Frame::Call { export, args } => runtime.block_on(engine.call_json(&export, &args)),
             _ => continue,
         };
         let mut outcome = Outcome::from_result(result);

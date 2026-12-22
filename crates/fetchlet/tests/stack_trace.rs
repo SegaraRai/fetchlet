@@ -8,11 +8,15 @@
 use anyhow::Result;
 use serde_json::json;
 
-use fetchlet::Instance;
+use fetchlet::{App, Backend, Module};
 
 const SOURCE: &str = include_str!("fixtures/stack-trace.js");
 
-async fn stack_trace_api(mut instance: impl Instance) -> Result<()> {
+fn app(backend: Backend) -> fetchlet::Result<App> {
+    App::builder(backend).module(Module::new(SOURCE)).build()
+}
+
+async fn stack_trace_api(mut instance: App) -> Result<()> {
     assert_eq!(
         instance.call_json("depd", &[]).await?,
         json!({
@@ -37,11 +41,11 @@ async fn stack_trace_api(mut instance: impl Instance) -> Result<()> {
 #[tokio::test(flavor = "current_thread")]
 async fn every_engine_provides_the_stack_trace_api() -> Result<()> {
     #[cfg(feature = "quickjs")]
-    stack_trace_api(fetchlet::QuickJs::new(SOURCE)?).await?;
+    stack_trace_api(app(Backend::quickjs())?).await?;
     #[cfg(feature = "boa")]
-    stack_trace_api(fetchlet::Boa::new(SOURCE)?).await?;
+    stack_trace_api(app(Backend::boa())?).await?;
     #[cfg(feature = "v8")]
-    stack_trace_api(fetchlet::V8::new(SOURCE)?).await?;
+    stack_trace_api(app(Backend::v8())?).await?;
     Ok(())
 }
 
@@ -50,7 +54,7 @@ async fn every_engine_provides_the_stack_trace_api() -> Result<()> {
 #[cfg(feature = "boa")]
 #[tokio::test(flavor = "current_thread")]
 async fn boa_formats_captured_stacks_as_v8_does() -> Result<()> {
-    let mut boa = fetchlet::Boa::new(SOURCE)?;
+    let mut boa = app(Backend::boa())?;
     let formatted = boa.call_json("formatted", &[]).await?;
     let formatted = formatted.as_str().unwrap_or_default();
     assert!(

@@ -26,7 +26,7 @@ static ENABLED: AtomicBool = AtomicBool::new(false);
 /// Every crossing since [`start_operation_counts`] or the last
 /// [`take_operation_counts`], in the whole
 /// process, by name: host operations by their own names, `bytes.put` and
-/// `bytes.take` for the byte store, `engine.evaluate` and `engine.call` for
+/// `bytes.take` for the byte store, `engine.evaluate` for
 /// evaluations the host starts, and `wake` for notifications that wake an
 /// engine waiting between host steps.
 static COUNTS: Mutex<BTreeMap<String, OperationCount>> = Mutex::new(BTreeMap::new());
