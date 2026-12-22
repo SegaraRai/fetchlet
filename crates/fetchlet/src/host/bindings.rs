@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use super::FetchService;
 use super::channel::ChannelService;
-use super::console::{ConsoleLevel, ConsoleSink};
+use super::console::{ConsoleMessage, ConsoleSink};
 use super::function::Functions;
 use super::socket::SocketService;
 use super::websocket::WebSocketService;
@@ -112,10 +112,14 @@ impl HostServices {
     }
 
     /// Sends `console.debug`, `log`, `info`, `warn` and `error` of the App's
-    /// JavaScript to `sink`. Without a sink, console output is discarded.
+    /// JavaScript to `sink`, each with the trusted `Context` of the invocation
+    /// that logged it. Without a sink, console output is discarded.
     /// Each message is one bridge message, so `Limits::bridge_message_bytes`
     /// bounds its size; a longer message arrives as a notice that it was dropped.
-    pub fn console(mut self, sink: impl Fn(ConsoleLevel, &str) + Send + Sync + 'static) -> Self {
+    ///
+    /// The sink runs on the thread that runs the JavaScript, so hand
+    /// messages on rather than block in it.
+    pub fn console(mut self, sink: impl Fn(&ConsoleMessage<'_>) + Send + Sync + 'static) -> Self {
         self.console = Some(ConsoleSink::new(sink));
         self
     }

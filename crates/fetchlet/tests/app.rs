@@ -118,10 +118,19 @@ async fn console_output(backend: Backend) -> anyhow::Result<()> {
     "#;
     let messages = Arc::new(Mutex::new(Vec::new()));
     let sink = messages.clone();
+    #[derive(Clone, Debug, PartialEq)]
+    struct RequestId(&'static str);
+    let request_ids = Arc::new(Mutex::new(Vec::new()));
+    let ids = request_ids.clone();
     let mut app = App::builder(backend)
         .module(Module::new(LOGGING))
-        .host_services(HostServices::new().console(move |level, message| {
-            sink.lock().unwrap().push((level, message.to_owned()));
+        .host_services(HostServices::new().console(move |message| {
+            sink.lock()
+                .unwrap()
+                .push((message.level(), message.text().to_owned()));
+            ids.lock()
+                .unwrap()
+                .push(message.context().get::<RequestId>().cloned());
         }))
         .limits(Limits {
             bridge_message_bytes: Some(1024),
@@ -147,6 +156,15 @@ async fn console_output(backend: Backend) -> anyhow::Result<()> {
         )
     );
     assert_eq!(messages.len(), 5);
+
+    // Each message carries the trusted context of the call that logged it.
+    // The module's own output and a call without a context have none.
+    let context = fetchlet::Context::new().with(RequestId("r1"));
+    app.call_with(fetchlet::Call::new("log").context(context))
+        .await?;
+    let ids = request_ids.lock().unwrap().clone();
+    assert_eq!(ids[..5], [const { None }; 5]);
+    assert_eq!(ids[5..], [const { Some(RequestId("r1")) }; 4]);
 
     // Without a sink, console calls stay harmless no-ops.
     let mut silent = App::builder(backend).module(Module::new(LOGGING)).build()?;

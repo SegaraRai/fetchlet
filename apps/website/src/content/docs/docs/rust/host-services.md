@@ -279,8 +279,20 @@ let hosts = HostServices::new().websockets(service);
 
 ```rust
 let hosts = HostServices::new()
-    .console(|level, message| eprintln!("[js {level:?}] {message}"));
+    .console(|message| eprintln!("[js {:?}] {}", message.level(), message.text()));
 ```
+
+`message.context()` is the trusted `Context` the caller attached to the
+invocation, so output can be tied to its request:
+
+```rust
+let hosts = HostServices::new().console(|message| {
+    let id = message.context().get::<RequestId>();
+    log(id, message.level(), message.text());
+});
+```
+
+It is empty for output of the module while it loads.
 
 Without a callback, console output is discarded. Messages larger than
 `Limits::bridge_message_bytes` are replaced with

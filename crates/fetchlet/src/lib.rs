@@ -39,10 +39,10 @@ pub use execution::Instance;
 pub use fetch::{Body, FetchApp, Request, Response};
 pub use host::{
     ChannelEnd, ChannelEvent, ChannelFuture, ChannelRequest, ChannelService, CloseFrame,
-    ConsoleLevel, Context, FetchPolicy, FetchService, FetchTransport, FunctionError,
-    FunctionFuture, FunctionRequest, FunctionResponse, Functions, HostServices, Message,
-    OriginRouter, RequireHttp2, SecureTransport, ServerWebSocket, SocketAddress, SocketPolicy,
-    SocketRequest, SocketService, SocketTransport, TransportFuture, WebSocketAccept,
+    ConsoleLevel, ConsoleMessage, Context, FetchPolicy, FetchService, FetchTransport,
+    FunctionError, FunctionFuture, FunctionRequest, FunctionResponse, Functions, HostServices,
+    Message, OriginRouter, RequireHttp2, SecureTransport, ServerWebSocket, SocketAddress,
+    SocketPolicy, SocketRequest, SocketService, SocketTransport, TransportFuture, WebSocketAccept,
     WebSocketFuture, WebSocketRequest, WebSocketService, WebSocketTransport, channel_fn, socket_fn,
     transport_fn, websocket_fn,
 };

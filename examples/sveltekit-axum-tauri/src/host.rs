@@ -129,7 +129,7 @@ impl Site {
         let hosts = HostServices::new()
             .outbound(api)
             // SvelteKit reports server errors with console.error.
-            .console(|level, message| eprintln!("[js {level:?}] {message}"))
+            .console(|message| eprintln!("[js {:?}] {}", message.level(), message.text()))
             .env("MDW_SHELL", self.shell.as_str());
         let app = App::builder(config.backend()?)
             .module(Module::new(artifact.server_source()?).requires(artifact.requirements()))

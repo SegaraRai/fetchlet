@@ -19,8 +19,9 @@ use crate::host::{GuestEnd, Method, Redirect, TransportFuture, pair};
 use crate::reentry;
 use crate::wire::{BodyTransfer, BridgeBytes, ByteStore, WireBytes, WireRequest, WireResponse};
 use crate::{
-    Body, ChannelEnd, ChannelRequest, CloseFrame, ConsoleLevel, Context, Error, FunctionRequest,
-    HostServices, LimitKind, Limits, Response, Result, SecureTransport, SocketAddress,
+    Body, ChannelEnd, ChannelRequest, CloseFrame, ConsoleLevel, ConsoleMessage, Context, Error,
+    FunctionRequest, HostServices, LimitKind, Limits, Response, Result, SecureTransport,
+    SocketAddress,
 };
 
 struct PendingFetch {
@@ -626,7 +627,15 @@ impl HostBridge {
             .map_err(|_| Error::InvalidRequest("invalid console message".into()))?;
         let level = ConsoleLevel::parse(message.level)
             .ok_or_else(|| Error::InvalidRequest("unknown console level".into()))?;
-        sink.write(level, &message.message);
+        // The sink runs without the lock. Output of a loading module has no
+        // invocation, and so no context.
+        let context = self
+            .lock_state()?
+            .invocation
+            .as_ref()
+            .and_then(|invocation| invocation.context.clone())
+            .unwrap_or_default();
+        sink.write(&ConsoleMessage::new(level, &message.message, &context));
         Ok(Value::Null)
     }
 

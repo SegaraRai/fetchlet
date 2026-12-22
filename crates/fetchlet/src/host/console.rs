@@ -1,6 +1,8 @@
 use std::fmt;
 use std::sync::Arc;
 
+use super::Context;
+
 /// The console method a message came from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ConsoleLevel {
@@ -32,6 +34,51 @@ impl ConsoleLevel {
     }
 }
 
+/// One console call of the App's JavaScript, as the sink of
+/// [`HostServices::console`](crate::HostServices::console) receives it.
+#[derive(Clone, Copy, Debug)]
+pub struct ConsoleMessage<'a> {
+    level: ConsoleLevel,
+    text: &'a str,
+    context: &'a Context,
+}
+
+#[cfg(any(
+    feature = "boa",
+    feature = "quickjs",
+    feature = "v8",
+    feature = "fuzzing",
+    test
+))]
+impl<'a> ConsoleMessage<'a> {
+    pub(crate) fn new(level: ConsoleLevel, text: &'a str, context: &'a Context) -> Self {
+        Self {
+            level,
+            text,
+            context,
+        }
+    }
+}
+
+impl<'a> ConsoleMessage<'a> {
+    pub fn level(&self) -> ConsoleLevel {
+        self.level
+    }
+
+    /// The arguments of the call, formatted and joined with spaces. The
+    /// application wrote it, so treat it as untrusted input.
+    pub fn text(&self) -> &'a str {
+        self.text
+    }
+
+    /// The trusted values the caller attached to the invocation that logged
+    /// the message, such as a request ID. Empty when it attached none, and
+    /// for output of the module while it loads, outside an invocation.
+    pub fn context(&self) -> &'a Context {
+        self.context
+    }
+}
+
 /// Receives the console output of the App's JavaScript, one formatted
 /// message per call. The callback runs on the thread that executes the
 /// JavaScript, so it should hand messages on rather than block.
@@ -53,10 +100,10 @@ pub(crate) struct ConsoleSink(
     Arc<ConsoleCallback>,
 );
 
-type ConsoleCallback = dyn Fn(ConsoleLevel, &str) + Send + Sync;
+type ConsoleCallback = dyn Fn(&ConsoleMessage<'_>) + Send + Sync;
 
 impl ConsoleSink {
-    pub fn new(sink: impl Fn(ConsoleLevel, &str) + Send + Sync + 'static) -> Self {
+    pub fn new(sink: impl Fn(&ConsoleMessage<'_>) + Send + Sync + 'static) -> Self {
         Self(Arc::new(sink))
     }
 
@@ -67,8 +114,8 @@ impl ConsoleSink {
         feature = "fuzzing",
         test
     ))]
-    pub fn write(&self, level: ConsoleLevel, message: &str) {
-        (self.0)(level, message);
+    pub fn write(&self, message: &ConsoleMessage<'_>) {
+        (self.0)(message);
     }
 }
 

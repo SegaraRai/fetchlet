@@ -736,7 +736,7 @@ async fn serve_vite(
     // Development shows what the server module logs.
     let services = vite
         .host_services(services()?)?
-        .console(|level, message| eprintln!("[{level:?}] {message}"));
+        .console(|message| eprintln!("[{:?}] {}", message.level(), message.text()));
     // A new instance fetches and evaluates every module from Vite again, so
     // a cancelled request finishes in the instance instead of retiring it.
     let (router, app) = settings

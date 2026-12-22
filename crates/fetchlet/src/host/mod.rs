@@ -17,7 +17,7 @@ pub use channel::{
     ChannelEnd, ChannelEvent, ChannelFuture, ChannelRequest, ChannelService, CloseFrame, Message,
     ServerWebSocket, channel_fn,
 };
-pub use console::ConsoleLevel;
+pub use console::{ConsoleLevel, ConsoleMessage};
 pub use context::Context;
 pub use function::{FunctionError, FunctionFuture, FunctionRequest, FunctionResponse, Functions};
 pub use policy::FetchPolicy;
