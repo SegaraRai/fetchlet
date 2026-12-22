@@ -1,5 +1,5 @@
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { expect, test } from "vite-plus/test";
@@ -21,7 +21,13 @@ test("the home directory becomes ~", () => {
 });
 
 test("other paths and URLs stay", () => {
-  for (const text of ["https://example.com/a", "node_modules/a/index.js", `${root}-other`]) {
+  for (const text of ["https://example.com/a", "node_modules/a/index.js"]) {
     expect(withoutLocalPaths(text)).toBe(text);
   }
+});
+
+test("a directory whose name starts with the root's is outside the repository", () => {
+  // The checkout may be in the home directory, whose part of the path becomes `~`.
+  const name = `${basename(root)}-other`;
+  expect(basename(withoutLocalPaths(`${root}-other`))).toBe(name);
 });
