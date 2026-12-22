@@ -371,6 +371,10 @@ impl Artifact {
             feature = "dev-reload",
             feature = "vite-dev"
         ))]
+        // Host transport tasks, such as pooled connections, run on the
+        // server's runtime, so no instance's JavaScript holds them up. A
+        // current-thread runtime progresses only while its own thread waits,
+        // so it is left to the workers.
         if let Ok(runtime) = tokio::runtime::Handle::try_current()
             && runtime.runtime_flavor() == tokio::runtime::RuntimeFlavor::MultiThread
         {

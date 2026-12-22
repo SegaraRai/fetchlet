@@ -57,20 +57,20 @@ Server::new("build")
     .await?;
 ```
 
-| Method                  | Default                                                                                                               |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `host_services(f)`      | No bindings. `f` runs each time the server starts an application                                                      |
-| `routes(f)`             | No Rust routes. `f` receives `AppHandle` so routes can call named JS exports or inspect `pool_state()`                |
-| `rendering(f)`          | `AxumService` logging errors to stderr; customize to add request context or enable `stream_request_bodies()`          |
-| `limits(limits)`        | `Server::default_limits()`: 10 s `busy_timeout` and 60 s `startup_timeout` (setting `limits` replaces these defaults) |
-| `public_origin(origin)` | `http://<listener address>`                                                                                           |
-| `backend(backend)`      | Matches the artifact's `backend` (`Backend::for_target`) with safe stack and 64 MiB QuickJS/V8 heap defaults          |
-| `worker(options)`       | Queue capacity of 8 and a 64 MiB native worker stack                                                                  |
-| `queue_capacity(n)`     | 8; overrides only the queue size                                                                                      |
-| `queue_timeout(d)`      | Unbounded; past it, a request still waiting for an instance receives `503`                                            |
-| `instances(i)`          | 1 instance; set higher with `Instances` for concurrent SSR                                                            |
-| `observer(callback)`    | None; receives a [report of each request](/docs/rust/fetchlet#observing-calls) to the application when it ends        |
-| `isolation(isolation)`  | In-process. With the `process` feature, `Isolation::Process` runs each instance in a child process                    |
+| Method                  | Default                                                                                                                 |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `host_services(f)`      | No bindings. `f` runs each time the server starts an application                                                        |
+| `routes(f)`             | No Rust routes. `f` receives `AppHandle` so routes can call named JS exports or inspect `pool_state()`                  |
+| `rendering(f)`          | `AxumService` logging errors to stderr; customize to add request context or enable `stream_request_bodies()`            |
+| `limits(limits)`        | `Server::default_limits()`: 10 s `busy_timeout` and 60 s `startup_timeout` (setting `limits` replaces these defaults)   |
+| `public_origin(origin)` | `http://<listener address>`                                                                                             |
+| `backend(backend)`      | Matches the artifact's `backend` (`Backend::for_target`) with safe stack and 64 MiB QuickJS/V8 heap defaults            |
+| `worker(options)`       | Queue capacity of 8 and a 64 MiB native worker stack; replaces every worker option, so call it before the methods below |
+| `queue_capacity(n)`     | 8; overrides only the queue size                                                                                        |
+| `queue_timeout(d)`      | Unbounded; past it, a request still waiting for an instance receives `503`                                              |
+| `instances(i)`          | 1 instance; set higher with `Instances` for concurrent SSR                                                              |
+| `observer(callback)`    | None; receives a [report of each request](/docs/rust/fetchlet#observing-calls) to the application when it ends          |
+| `isolation(isolation)`  | In-process. With the `process` feature, `Isolation::Process` runs each instance in a child process                      |
 
 ### Default stack, heap, and concurrency settings
 

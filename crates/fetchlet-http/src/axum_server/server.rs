@@ -9,15 +9,12 @@ use axum::Router;
 use tokio::net::TcpListener;
 
 use fetchlet::{
-    App, AppHandle, Backend, CancelledCalls, HostServices, Instances, InvocationObserver,
-    InvocationReport, Limits, Module, WorkerOptions,
+    AppHandle, Backend, CancelledCalls, HostServices, Instances, InvocationReport, Limits,
+    WorkerOptions,
 };
 
 use super::{AxumService, artifact_router};
-use crate::artifact::{
-    DEFAULT_BOA_RECURSION, DEFAULT_BOA_STACK_SLOTS, DEFAULT_HEAP_BYTES,
-    DEFAULT_QUICKJS_STACK_BYTES, MINIMUM_STACK_FOR_DEFAULT_LIMITS,
-};
+use crate::artifact::{DEFAULT_HEAP_BYTES, MINIMUM_STACK_FOR_DEFAULT_LIMITS};
 use crate::{Artifact, ArtifactError, WebviewResponder, WebviewScheme};
 
 /// Format an artifact directory path for diagnostics, including the resolved
@@ -108,19 +105,9 @@ enum ArtifactSource {
 /// Keep `dev` and `vite-dev` out of release builds.
 pub struct Server {
     source: ArtifactSource,
-    backend: Option<Backend>,
     services: Arc<ServicesFn>,
-    routes: Arc<RoutesFn>,
-    limits: Limits,
-    worker: Option<WorkerOptions>,
-    queue_capacity: Option<NonZeroUsize>,
-    queue_timeout: Option<Duration>,
-    instances: Option<Instances>,
-    observer: Option<InvocationObserver>,
     public_origin: Option<String>,
-    rendering: Arc<RenderingFn>,
-    #[cfg(feature = "process")]
-    isolation: fetchlet::Isolation,
+    options: Options,
 }
 
 impl Server {
@@ -158,19 +145,17 @@ impl Server {
     fn with_source(source: ArtifactSource) -> Self {
         Self {
             source,
-            backend: None,
             services: Arc::new(|| Ok(HostServices::new())),
-            routes: Arc::new(|_| Router::new()),
-            limits: Self::default_limits(),
-            worker: None,
-            queue_capacity: None,
-            queue_timeout: None,
-            instances: None,
-            observer: None,
             public_origin: None,
-            rendering: Arc::new(|service| service),
-            #[cfg(feature = "process")]
-            isolation: fetchlet::Isolation::default(),
+            options: Options {
+                backend: None,
+                routes: Arc::new(|_| Router::new()),
+                limits: Self::default_limits(),
+                worker: Artifact::default_worker_options(),
+                rendering: Arc::new(|service| service),
+                #[cfg(feature = "process")]
+                isolation: fetchlet::Isolation::default(),
+            },
         }
     }
 
@@ -183,7 +168,7 @@ impl Server {
     /// the limits as they are. `V8Options::reliable_termination` stays off
     /// unless a backend given here sets it.
     pub fn backend(mut self, backend: Backend) -> Self {
-        self.backend = Some(backend);
+        self.options.backend = Some(backend);
         self
     }
 
@@ -202,7 +187,7 @@ impl Server {
     /// whose handle they receive, so a route can call the module's named
     /// exports with [`AppHandle::call_json`].
     pub fn routes(mut self, routes: impl Fn(&AppHandle) -> Router + Send + Sync + 'static) -> Self {
-        self.routes = Arc::new(routes);
+        self.options.routes = Arc::new(routes);
         self
     }
 
@@ -210,7 +195,7 @@ impl Server {
     /// [`Server::default_limits`] by default; start from it to keep its
     /// timeouts, or from [`Limits::default`] to run without them.
     pub fn limits(mut self, limits: Limits) -> Self {
-        self.limits = limits;
+        self.options.limits = limits;
         self
     }
 
@@ -223,16 +208,18 @@ impl Server {
     }
 
     /// The application's worker options. By default, a queue of 8 commands,
-    /// one instance and a 64 MiB native stack for each worker thread.
+    /// one instance and a 64 MiB native stack for each worker thread. They
+    /// replace all of them: call this before the methods that set one, such
+    /// as [`instances`](Self::instances).
     pub fn worker(mut self, worker: WorkerOptions) -> Self {
-        self.worker = Some(worker);
+        self.options.worker = worker;
         self
     }
 
     /// Commands queued behind the running call, keeping the rest of the
     /// worker options. 8 by default.
     pub fn queue_capacity(mut self, capacity: NonZeroUsize) -> Self {
-        self.queue_capacity = Some(capacity);
+        self.options.worker.queue_capacity = capacity;
         self
     }
 
@@ -241,7 +228,7 @@ impl Server {
     /// Unavailable`; see [`WorkerOptions::queue_timeout`]. Unbounded by
     /// default.
     pub fn queue_timeout(mut self, timeout: Duration) -> Self {
-        self.queue_timeout = Some(timeout);
+        self.options.worker.queue_timeout = Some(timeout);
         self
     }
 
@@ -252,7 +239,7 @@ impl Server {
         mut self,
         callback: impl Fn(&InvocationReport<'_>) + Send + Sync + 'static,
     ) -> Self {
-        self.observer = Some(InvocationObserver::new(callback));
+        self.options.worker = self.options.worker.observer(callback);
         self
     }
 
@@ -260,7 +247,7 @@ impl Server {
     /// options. One by default. Each runs one request at a time and has its
     /// own engine heap and module state; see [`Instances`].
     pub fn instances(mut self, instances: Instances) -> Self {
-        self.instances = Some(instances);
+        self.options.worker.instances = instances;
         self
     }
 
@@ -272,7 +259,7 @@ impl Server {
     /// worker's native stack, which the default engine stack limits need.
     #[cfg(feature = "process")]
     pub fn isolation(mut self, isolation: fetchlet::Isolation) -> Self {
-        self.isolation = isolation;
+        self.options.isolation = isolation;
         self
     }
 
@@ -292,7 +279,7 @@ impl Server {
         mut self,
         configure: impl Fn(AxumService) -> AxumService + Send + Sync + 'static,
     ) -> Self {
-        self.rendering = Arc::new(configure);
+        self.options.rendering = Arc::new(configure);
         self
     }
 
@@ -321,7 +308,7 @@ impl Server {
                 #[cfg(feature = "dev-reload")]
                 {
                     WebviewBuilds::Reloading(
-                        start_webview_reload(directory, settings, services).await?,
+                        start_reload(directory, settings, services, Built::new).await?,
                     )
                 }
                 #[cfg(not(feature = "dev-reload"))]
@@ -338,7 +325,7 @@ impl Server {
                 #[cfg(feature = "dev-reload")]
                 if let Some(directory) = dev_directory {
                     WebviewBuilds::Reloading(
-                        start_webview_reload(directory, settings, services).await?,
+                        start_reload(directory, settings, services, Built::new).await?,
                     )
                 } else {
                     let (router, app) = settings.application(&artifact, services()?).await?;
@@ -362,18 +349,8 @@ impl Server {
 
     fn into_settings(self, origin: String) -> (Arc<Settings>, Arc<ServicesFn>, ArtifactSource) {
         let settings = Arc::new(Settings {
-            backend: self.backend,
-            routes: self.routes,
-            limits: self.limits,
-            worker: self.worker,
-            queue_capacity: self.queue_capacity,
-            queue_timeout: self.queue_timeout,
-            instances: self.instances,
-            observer: self.observer,
+            options: self.options,
             origin,
-            rendering: self.rendering,
-            #[cfg(feature = "process")]
-            isolation: self.isolation,
         });
         (settings, self.services, self.source)
     }
@@ -470,6 +447,16 @@ struct Built {
     app: AppHandle,
 }
 
+impl Built {
+    #[cfg(feature = "dev-reload")]
+    fn new(router: Router, app: &AppHandle) -> Self {
+        Self {
+            router,
+            app: app.clone(),
+        }
+    }
+}
+
 impl Webview {
     /// The response to a webview request, from the build current when it
     /// arrives: Rust routes, then client assets, then the application.
@@ -521,20 +508,21 @@ impl Webview {
     }
 }
 
-/// What every application of one server shares.
-struct Settings {
+/// How a server runs each application.
+struct Options {
     backend: Option<Backend>,
     routes: Arc<RoutesFn>,
     limits: Limits,
-    worker: Option<WorkerOptions>,
-    queue_capacity: Option<NonZeroUsize>,
-    queue_timeout: Option<Duration>,
-    instances: Option<Instances>,
-    observer: Option<InvocationObserver>,
-    origin: String,
+    worker: WorkerOptions,
     rendering: Arc<RenderingFn>,
     #[cfg(feature = "process")]
     isolation: fetchlet::Isolation,
+}
+
+/// What every application of one server shares.
+struct Settings {
+    options: Options,
+    origin: String,
 }
 
 impl Settings {
@@ -555,27 +543,13 @@ impl Settings {
         services: HostServices,
         cancelled_calls: Option<CancelledCalls>,
     ) -> Result<(Router, AppHandle), ServerError> {
-        let mut worker = self
-            .worker
-            .clone()
-            .unwrap_or_else(Artifact::default_worker_options);
-        if let Some(capacity) = self.queue_capacity {
-            worker.queue_capacity = capacity;
-        }
-        if let Some(timeout) = self.queue_timeout {
-            worker.queue_timeout = Some(timeout);
-        }
-        if let Some(instances) = self.instances {
-            worker.instances = instances;
-        }
-        if let Some(observer) = &self.observer {
-            worker.observer = Some(observer.clone());
-        }
+        let options = &self.options;
+        let mut worker = options.worker.clone();
         if let Some(cancelled_calls) = cancelled_calls {
             worker.cancelled_calls = cancelled_calls;
         }
-        let mut limits = self.limits.clone();
-        let backend = match self.backend {
+        let mut limits = options.limits.clone();
+        let backend = match options.backend {
             Some(backend) => backend,
             None => {
                 let backend = default_backend(artifact, &worker)?;
@@ -585,44 +559,29 @@ impl Settings {
                 backend
             }
         };
-        let mut builder =
-            App::builder(backend)
-                .module(
-                    Module::new(artifact.server_source().map_err(|source| {
-                        ServerError::Artifact {
-                            directory: artifact.directory().map(PathBuf::from).unwrap_or_default(),
-                            source,
-                        }
-                    })?)
-                    .requires(artifact.requirements()),
-                )
-                .fetch_handler(artifact.handler())
-                .host_services(services)
-                .limits(limits);
+        let builder = artifact
+            .app_builder_with(backend)
+            .map_err(|source| ServerError::Artifact {
+                directory: artifact.directory().map(PathBuf::from).unwrap_or_default(),
+                source,
+            })?
+            .host_services(services)
+            .limits(limits);
         #[cfg(feature = "process")]
-        {
-            let mut isolation = self.isolation.clone();
-            if let fetchlet::Isolation::Process(options) = &mut isolation
-                && options.stack_bytes.is_none()
+        let builder = {
+            let mut isolation = options.isolation.clone();
+            if let fetchlet::Isolation::Process(process) = &mut isolation
+                && process.stack_bytes.is_none()
             {
-                options.stack_bytes = worker.stack_size_bytes.map(NonZeroUsize::get);
+                process.stack_bytes = worker.stack_size_bytes.map(NonZeroUsize::get);
             }
-            builder = builder.isolation(isolation);
-        }
-        // Host transport tasks, such as pooled connections, run on the
-        // server's runtime, so no instance's JavaScript holds them up. A
-        // current-thread runtime progresses only while its own thread waits,
-        // so it is left to the workers.
-        if let Ok(runtime) = tokio::runtime::Handle::try_current()
-            && runtime.runtime_flavor() == tokio::runtime::RuntimeFlavor::MultiThread
-        {
-            builder = builder.host_runtime(runtime);
-        }
+            builder.isolation(isolation)
+        };
         let app = builder.spawn(worker).await?;
         let rendering = AxumService::new(app.clone(), &self.origin)?
             .on_error(|error| eprintln!("fetchlet: request failed: {}", error.log_text()));
-        let rendering = (self.rendering)(rendering);
-        let router = (self.routes)(&app).merge(artifact_router(artifact, rendering));
+        let rendering = (options.rendering)(rendering);
+        let router = (options.routes)(&app).merge(artifact_router(artifact, rendering));
         Ok((router, app))
     }
 }
@@ -630,13 +589,12 @@ impl Settings {
 /// The artifact's own engine, with QuickJS and Boa stack limits that fit
 /// the default worker stack.
 fn default_backend(artifact: &Artifact, worker: &WorkerOptions) -> Result<Backend, ServerError> {
-    let backend = Backend::for_target(artifact.backend().unwrap_or("portable"))?;
     if worker.stack_size_bytes >= Some(MINIMUM_STACK_FOR_DEFAULT_LIMITS) {
-        return Ok(backend
-            .with_default_quickjs_stack(DEFAULT_QUICKJS_STACK_BYTES)
-            .with_default_boa_stack(DEFAULT_BOA_STACK_SLOTS, DEFAULT_BOA_RECURSION));
+        return Ok(artifact.default_backend()?);
     }
-    Ok(backend)
+    Ok(Backend::for_target(
+        artifact.backend().unwrap_or("portable"),
+    )?)
 }
 
 #[cfg(not(feature = "dev-reload"))]
@@ -660,12 +618,15 @@ async fn serve_static(
     result
 }
 
+/// Start an application for each build written to `directory`, as the value
+/// `served` makes of it.
 #[cfg(feature = "dev-reload")]
-async fn start_webview_reload(
+async fn start_reload<T: Clone + Send + Sync + 'static>(
     directory: PathBuf,
     settings: Arc<Settings>,
     services: Arc<ServicesFn>,
-) -> Result<crate::DevReload<Built>, ServerError> {
+    served: fn(Router, &AppHandle) -> T,
+) -> Result<crate::DevReload<T>, ServerError> {
     use crate::{DevReload, Generation, ReloadError};
 
     DevReload::watch(directory.clone())
@@ -673,11 +634,8 @@ async fn start_webview_reload(
             let (settings, services) = (settings.clone(), services.clone());
             async move {
                 let (router, app) = settings.application(&artifact, services()?).await?;
-                let built = Built {
-                    router,
-                    app: app.clone(),
-                };
-                Ok::<_, ServerError>(Generation::new(built).with_app(app))
+                let served = served(router, &app);
+                Ok::<_, ServerError>(Generation::new(served).with_app(app))
             }
         })
         .await
@@ -710,21 +668,7 @@ async fn serve_reloading(
     services: Arc<ServicesFn>,
     directory: PathBuf,
 ) -> Result<(), ServerError> {
-    use crate::{DevReload, Generation, ReloadError};
-
-    let reload = DevReload::watch(directory.clone())
-        .start(move |artifact| {
-            let (settings, services) = (settings.clone(), services.clone());
-            async move {
-                let (router, app) = settings.application(&artifact, services()?).await?;
-                Ok::<_, ServerError>(Generation::new(router).with_app(app))
-            }
-        })
-        .await
-        .map_err(|error| match error {
-            ReloadError::Artifact(source) => ServerError::Artifact { directory, source },
-            error => ServerError::Reload(error),
-        })?;
+    let reload = start_reload(directory, settings, services, |router, _| router).await?;
     let result = run(
         listener,
         Router::new().fallback_service(reload.service()),
