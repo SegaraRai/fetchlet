@@ -16,5 +16,5 @@
 - `Error::InstanceUnavailable` is now `Error::InstanceRetired`.
 - Sending on a closed channel fails with `Error::ChannelClosed` instead of `Error::InvocationClosed`.
 - A missing system facility, such as the random source, is `Error::Unavailable` instead of `Error::Transport`.
-- `Limits::open_channels` and `LimitKind::OpenChannels` are now `channel_opens` and `ChannelOpens`: they bound the opens of an invocation, not the channels open at once.
+- `Limits::open_channels` is now `channel_opens`: it bounds the opens of an invocation, not the channels open at once.
 - `fetchlet_http::Error::Body` is now `Error::RequestBody`.

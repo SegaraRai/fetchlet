@@ -3,8 +3,10 @@ use std::time::Duration;
 
 use super::{InvocationObserver, InvocationReport};
 
-/// Configuration of the threads that own a shared application.
+/// Configuration of the threads that own a shared application. Start from
+/// [`WorkerOptions::new`] and set the fields to change.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct WorkerOptions {
     /// Commands waiting behind the currently executing call.
     pub queue_capacity: NonZeroUsize,

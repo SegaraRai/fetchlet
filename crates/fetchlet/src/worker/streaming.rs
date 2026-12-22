@@ -1,9 +1,8 @@
-use std::time::Instant;
-
 use super::observation::Observation;
 use super::runtime::finish;
 use crate::app::OpenResponseBody;
 use crate::bridge::Disconnect;
+use crate::execution::sleep_until;
 use crate::fetch::BodySender;
 use crate::{App, Error};
 
@@ -30,7 +29,7 @@ pub(super) async fn stream_response_body(
     loop {
         let permit = tokio::select! {
             permit = sender.reserve() => Some(permit),
-            () = sleep_until(open.deadline()) => None,
+            () = sleep_until(open.deadline().map(Into::into)) => None,
         };
         let Some(permit) = permit else {
             // The consumer stalled past the deadline with the queue full. The
@@ -85,12 +84,5 @@ pub(super) async fn stream_response_body(
                 open = next;
             }
         }
-    }
-}
-
-async fn sleep_until(deadline: Option<Instant>) {
-    match deadline {
-        Some(deadline) => tokio::time::sleep_until(deadline.into()).await,
-        None => std::future::pending().await,
     }
 }

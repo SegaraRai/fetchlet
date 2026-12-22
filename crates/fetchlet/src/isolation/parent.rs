@@ -19,7 +19,7 @@ use super::child::CHILD_ARGUMENT;
 use super::frame::{self, Failure, Frame, Init, Outcome};
 use super::options::{ProcessOptions, Program};
 use crate::bridge::HostBridge;
-use crate::execution::{Interrupted, StopReason, WakeSignal};
+use crate::execution::{Interrupted, StopReason, WakeSignal, sleep};
 use crate::{Backend, Error, LimitKind, Limits, Module, Result};
 
 /// The reason an isolated instance's process ended, which the call that
@@ -328,7 +328,7 @@ impl ProcessEngine {
                     told_disconnect = self.tell_disconnect(told_disconnect);
                     let _ = self.shared.send(&Frame::Wake);
                 }
-                () = sleep_or_forever(check) => {
+                () = sleep(check) => {
                     if busy.is_some_and(|busy| lock(&self.shared.activity).elapsed() >= busy) {
                         stopped = Some(StopReason::Busy);
                         self.shared.kill();
@@ -387,13 +387,6 @@ impl Drop for KillOnDrop {
         if let Some(shared) = self.0.take() {
             shared.kill();
         }
-    }
-}
-
-async fn sleep_or_forever(duration: Option<Duration>) {
-    match duration {
-        Some(duration) => tokio::time::sleep(duration).await,
-        None => std::future::pending().await,
     }
 }
 

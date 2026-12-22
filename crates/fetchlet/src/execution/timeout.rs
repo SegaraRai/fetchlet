@@ -38,3 +38,20 @@ where
         None => Ok(future.await),
     }
 }
+
+/// Sleep for `duration`, or forever without one.
+#[cfg(fetchlet_engine)]
+pub(crate) async fn sleep(duration: Option<Duration>) {
+    match duration {
+        Some(duration) => tokio::time::sleep(duration).await,
+        None => std::future::pending().await,
+    }
+}
+
+/// Sleep until `deadline`, or forever without one.
+pub(crate) async fn sleep_until(deadline: Option<tokio::time::Instant>) {
+    match deadline {
+        Some(deadline) => tokio::time::sleep_until(deadline).await,
+        None => std::future::pending().await,
+    }
+}

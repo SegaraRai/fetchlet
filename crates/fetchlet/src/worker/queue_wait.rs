@@ -3,6 +3,8 @@ use std::time::Duration;
 use tokio::sync::oneshot;
 use tokio::time::Instant;
 
+use crate::execution::sleep_until;
+
 /// How long one command may wait for an instance: the caller's side.
 pub(super) struct QueueWait {
     started: oneshot::Receiver<()>,
@@ -23,10 +25,7 @@ impl QueueWait {
 
     /// Resolves when the timeout passes.
     pub async fn expired(&self) {
-        match self.deadline {
-            Some(deadline) => tokio::time::sleep_until(deadline).await,
-            None => std::future::pending().await,
-        }
+        sleep_until(self.deadline).await;
     }
 
     /// Withdraw the command unless a worker has started it. Either this or

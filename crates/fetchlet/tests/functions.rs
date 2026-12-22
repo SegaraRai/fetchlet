@@ -547,7 +547,7 @@ async fn typed_methods_take_and_return_values() -> anyhow::Result<()> {
         let ran = calls.load(Ordering::SeqCst);
         let invalid =
             |method: &str| json!([true, null, format!("Invalid arguments for TYPED.{method}")]);
-        let unencodable = json!([false, "INVALID_RESULT", "invalid function result"]);
+        let unencodable = json!([false, "INVALID_RESULT", "invalid result"]);
         assert_eq!(
             app.call_json("errors", &[]).await?,
             json!([

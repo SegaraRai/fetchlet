@@ -5,7 +5,7 @@ use bytes::Bytes;
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::{Placed, clear, invalid, overlaps};
+use super::path::{Placed, clear, invalid, overlaps};
 use crate::Result;
 
 /// Where the parts of one buffer go in a JSON value.

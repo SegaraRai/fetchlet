@@ -13,6 +13,7 @@ use super::protocol::{Command, Queued};
 use super::streaming::stream_response_body;
 use super::{CancelledCalls, PoolState, WorkerOptions};
 use crate::app::Opened;
+use crate::execution::sleep;
 use crate::{App, AppBuilder, Body, Error, LimitKind, Response, Result};
 
 /// The worker threads of one [`AppHandle`](super::AppHandle), each owning one
@@ -380,13 +381,6 @@ enum Next {
     Command(Option<Queued>),
     Shutdown,
     Idle,
-}
-
-async fn sleep(duration: Option<std::time::Duration>) {
-    match duration {
-        Some(duration) => tokio::time::sleep(duration).await,
-        None => std::future::pending().await,
-    }
 }
 
 /// How the worker runs each command.

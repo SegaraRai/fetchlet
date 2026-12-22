@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use bytes::{Bytes, BytesMut};
+use bytes::BytesMut;
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
@@ -14,8 +14,7 @@ use crate::execution::{
     BACKGROUND_SETTLE, deadline_after, described, execution_error, fetch_invocation,
     placed_invocation, with_deadline,
 };
-use crate::host::GuestEnd;
-use crate::placed::{ByteLayout, Placed};
+use crate::placed::{ByteLayout, Resources};
 use crate::wire::{WireRequest, WireResponse};
 use crate::{
     Backend, Body, Call, CallOutput, Context, Error, HeldConnection, HostServices, LimitKind,
@@ -135,7 +134,7 @@ impl App {
         let parts = call.into_parts();
         let scope = self.begin(parts.context)?;
         let result = self
-            .run_call(parts.export, parts.arguments, parts.bytes, parts.channels)
+            .run_call(parts.export, parts.arguments, parts.resources)
             .await;
         self.close(scope);
         result
@@ -145,15 +144,14 @@ impl App {
         &mut self,
         export: String,
         arguments: Vec<Value>,
-        bytes: Placed<Bytes>,
-        channels: Placed<GuestEnd>,
+        resources: Resources,
     ) -> Result<CallOutput> {
-        let mut byte_handles = Vec::with_capacity(bytes.len());
-        for (path, bytes) in bytes {
+        let mut byte_handles = Vec::with_capacity(resources.bytes.len());
+        for (path, bytes) in resources.bytes {
             byte_handles.push((path, self.host.put_bytes(bytes)?));
         }
-        let mut channel_handles = Vec::with_capacity(channels.len());
-        for (path, end) in channels {
+        let mut channel_handles = Vec::with_capacity(resources.channels.len());
+        for (path, end) in resources.channels {
             channel_handles.push((path, self.host.lend_channel(end)?));
         }
         let expression = placed_invocation(&export, &arguments, &byte_handles, &channel_handles)

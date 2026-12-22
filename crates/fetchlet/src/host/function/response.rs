@@ -5,9 +5,11 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::FunctionError;
-use crate::host::{GuestEnd, pair};
-use crate::placed::{self, Placed};
-use crate::{ChannelEnd, Limits, Result};
+use crate::placed::Resources;
+use crate::{ChannelEnd, Error, Limits, Result};
+
+#[cfg(any(fetchlet_web, test))]
+use {crate::host::GuestEnd, crate::placed::Placed};
 
 /// The result of a [`Functions`](super::Functions) method: a JSON value,
 /// with byte arrays and channels at positions inside it.
@@ -34,16 +36,14 @@ use crate::{ChannelEnd, Limits, Result};
 /// `serde_json::Value`, `Bytes` and `Vec<u8>` convert into a response.
 pub struct FunctionResponse {
     value: Value,
-    bytes: Placed<Bytes>,
-    channels: Placed<GuestEnd>,
+    resources: Resources,
 }
 
 impl FunctionResponse {
     pub fn new(value: Value) -> Self {
         Self {
             value,
-            bytes: Vec::new(),
-            channels: Vec::new(),
+            resources: Resources::default(),
         }
     }
 
@@ -51,7 +51,7 @@ impl FunctionResponse {
     pub(super) fn serialize(result: &impl Serialize) -> std::result::Result<Self, FunctionError> {
         serde_json::to_value(result)
             .map(Self::new)
-            .map_err(|error| FunctionError::result(error.to_string()))
+            .map_err(|error| Error::InvalidResult(error.to_string()).into())
     }
 
     /// Put `bytes` at `pointer`, a JSON Pointer into the value such as
@@ -59,8 +59,8 @@ impl FunctionResponse {
     /// for a pointer that names no value, or a position inside or around
     /// another byte array or channel.
     pub fn bytes_at(&mut self, pointer: &str, bytes: impl Into<Bytes>) -> Result<&mut Self> {
-        let path = self.place(pointer)?;
-        self.bytes.push((path, bytes.into()));
+        let path = self.resources.place(&mut self.value, pointer)?;
+        self.resources.bytes.push((path, bytes.into()));
         Ok(self)
     }
 
@@ -69,29 +69,8 @@ impl FunctionResponse {
     /// come from `limits`: pass the request's
     /// [`limits`](super::FunctionRequest::limits).
     pub fn channel_at(&mut self, pointer: &str, limits: &Limits) -> Result<ChannelEnd> {
-        let path = self.place(pointer)?;
-        let (end, guest) = pair(limits);
-        self.channels.push((path, guest));
-        Ok(end)
-    }
-
-    /// Clear the value at `pointer` for a resource, if no other holds it.
-    fn place(&mut self, pointer: &str) -> Result<Vec<String>> {
-        let path = placed::parse(pointer)?;
-        let taken = self
-            .bytes
-            .iter()
-            .map(|(path, _)| path.as_slice())
-            .chain(self.channels.iter().map(|(path, _)| path.as_slice()));
-        if placed::overlaps(taken, &path) {
-            return Err(placed::invalid(
-                "the pointer overlaps another byte array or channel",
-            ));
-        }
-        if !placed::clear(&mut self.value, &path) {
-            return Err(placed::invalid("the pointer names no value"));
-        }
-        Ok(path)
+        let path = self.resources.place(&mut self.value, pointer)?;
+        Ok(self.resources.lend(path, limits))
     }
 }
 
@@ -99,7 +78,7 @@ impl FunctionResponse {
 impl FunctionResponse {
     /// The value, then each byte array and channel by its path.
     pub(crate) fn into_parts(self) -> (Value, Placed<Bytes>, Placed<GuestEnd>) {
-        (self.value, self.bytes, self.channels)
+        (self.value, self.resources.bytes, self.resources.channels)
     }
 }
 
@@ -113,8 +92,10 @@ impl From<Bytes> for FunctionResponse {
     fn from(bytes: Bytes) -> Self {
         Self {
             value: Value::Null,
-            bytes: vec![(Vec::new(), bytes)],
-            channels: Vec::new(),
+            resources: Resources {
+                bytes: vec![(Vec::new(), bytes)],
+                channels: Vec::new(),
+            },
         }
     }
 }
@@ -130,17 +111,10 @@ impl fmt::Debug for FunctionResponse {
         formatter
             .debug_struct("FunctionResponse")
             .field("value", &self.value)
-            .field(
-                "bytes",
-                &self.bytes.iter().map(|(path, _)| path).collect::<Vec<_>>(),
-            )
+            .field("bytes", &self.resources.byte_paths().collect::<Vec<_>>())
             .field(
                 "channels",
-                &self
-                    .channels
-                    .iter()
-                    .map(|(path, _)| path)
-                    .collect::<Vec<_>>(),
+                &self.resources.channel_paths().collect::<Vec<_>>(),
             )
             .finish()
     }
@@ -151,7 +125,6 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::Error;
 
     #[test]
     fn resources_take_free_positions() {

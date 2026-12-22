@@ -9,9 +9,9 @@ mod scheduler;
 #[cfg(fetchlet_engine)]
 mod script;
 
-pub(crate) use timeout::with_timeout;
 #[cfg(fetchlet_engine)]
-pub(crate) use timeout::{deadline_after, with_deadline};
+pub(crate) use timeout::{deadline_after, sleep, with_deadline};
+pub(crate) use timeout::{sleep_until, with_timeout};
 
 #[cfg(any(feature = "quickjs", feature = "v8", fetchlet_process))]
 pub(crate) use interrupt::StopReason;

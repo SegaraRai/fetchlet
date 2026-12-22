@@ -83,7 +83,7 @@ impl Error {
             Self::InstanceRetired => "instance is retired",
             Self::JavaScript(_) => "JavaScript execution failed",
             Self::UnknownExport(_) => "unknown application function",
-            Self::InvalidResult(_) => "invalid application result",
+            Self::InvalidResult(_) => "invalid result",
             Self::Overloaded => "application is overloaded",
             Self::Transport(_) => "host transport failed",
             Self::Unavailable(_) => "host facility is unavailable",
