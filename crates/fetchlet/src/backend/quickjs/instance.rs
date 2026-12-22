@@ -168,7 +168,9 @@ impl QuickJs {
         self.poisoned = true;
         self.interrupt.enter();
         let promise = self.context.with(|context| -> Result<_> {
-            let promise: Promise = context.eval(observed(&expression))?;
+            let promise: Promise = context
+                .eval(observed(&expression))
+                .map_err(|error| with_exception(&context, error))?;
             Ok(Persistent::save(&context, promise))
         })?;
 
@@ -183,18 +185,20 @@ impl QuickJs {
                         Ok((Some(json), None))
                     }
                     Err(Error::WouldBlock) => {
-                        let json: String = context.eval(LOOP_STEP)?;
+                        let json: String = context
+                            .eval(LOOP_STEP)
+                            .map_err(|error| with_exception(&context, error))?;
                         let state: LoopState = serde_json::from_str(&json)?;
                         Ok((None, Some(state)))
                     }
                     Err(error) => {
-                        let exception = context.catch();
+                        let error = with_exception(&context, error);
                         // A stopped invocation leaves its state unknown, so
                         // the instance stays poisoned and runs nothing more.
                         if self.interrupt.stopped().is_none() {
                             self.poisoned = false;
                         }
-                        Err(anyhow!("{error}: {exception:?}"))
+                        Err(error)
                     }
                 }
             });
@@ -238,6 +242,13 @@ impl QuickJs {
             while context.drain_jobs().is_err() {}
         });
     }
+}
+
+/// Describe `error` with the exception pending in `context`, which `error` itself
+/// does not carry. The isolated child recognizes a spent memory budget by its message.
+fn with_exception(context: &Ctx<'_>, error: Error) -> anyhow::Error {
+    let exception = context.catch();
+    anyhow!("{error}: {exception:?}")
 }
 
 /// Run pending jobs until `promise` settles, as `Promise::finish` does, but
