@@ -27,7 +27,7 @@ use crate::{ChannelEnd, Limits, Result};
 /// no JSON shape is reserved for them, and the empty pointer makes the
 /// whole result a byte array or a channel. A channel belongs to the
 /// invocation and closes when it ends, as one JavaScript opens does; it does
-/// not count against `Limits::open_channels`. Channels need the fetchlet Web
+/// not count against `Limits::channel_opens`. Channels need the fetchlet Web
 /// API profile, which builds the channel objects; without it the call
 /// fails in JavaScript.
 ///

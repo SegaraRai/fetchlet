@@ -23,7 +23,7 @@ async fn next_chunk(payload: &mut Payload) -> Option<Result<Bytes, String>> {
 pub(super) async fn collect(mut payload: Payload, limit: Option<usize>) -> Result<Bytes, Error> {
     let mut data = BytesMut::new();
     while let Some(chunk) = next_chunk(&mut payload).await {
-        let chunk = chunk.map_err(|error| Error::Body(error.into()))?;
+        let chunk = chunk.map_err(|error| Error::RequestBody(error.into()))?;
         if limit.is_some_and(|limit| data.len() + chunk.len() > limit) {
             return Err(
                 fetchlet::Error::LimitExceeded(fetchlet::LimitKind::RequestBodyBytes).into(),

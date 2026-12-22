@@ -25,7 +25,7 @@ use crate::{ChannelEnd, Context, Error, Limits, Result};
 /// named; Rust keeps the [`ChannelEnd`]. Positions are JSON Pointers into
 /// the argument list, so no JSON shape is reserved for them. A lent channel
 /// belongs to the call's invocation and closes when it ends, as a channel
-/// JavaScript opens does; it does not count against `Limits::open_channels`,
+/// JavaScript opens does; it does not count against `Limits::channel_opens`,
 /// which bounds what JavaScript opens. Channels need the fetchlet Web API
 /// profile, which builds the channel objects; without it the call fails.
 ///

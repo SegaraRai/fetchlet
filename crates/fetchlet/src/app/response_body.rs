@@ -4,6 +4,7 @@ use bytes::Bytes;
 use serde::Deserialize;
 
 use super::App;
+use super::application::invalid_response;
 use crate::bridge::InvocationScope;
 use crate::execution::{ResponseBodyOperation, response_body_operation};
 use crate::wire::{BridgeBytes, WireBytes};
@@ -81,7 +82,7 @@ impl App {
                 )));
             }
         };
-        let chunk = match self.host.receive(pulled.chunk) {
+        let chunk = match self.host.receive(pulled.chunk).map_err(invalid_response) {
             Ok(chunk) => chunk,
             Err(error) => {
                 self.reusable = false;

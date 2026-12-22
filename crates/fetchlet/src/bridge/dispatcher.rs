@@ -47,7 +47,7 @@ struct InvocationState {
     generation: u64,
     next_ticket: u64,
     started_fetches: usize,
-    /// `channel.open` attempts, which `Limits::open_channels` bounds.
+    /// `channel.open` attempts, which `Limits::channel_opens` bounds.
     opened_channels: usize,
     /// Calls of `Functions` methods, which `Limits::function_calls` bounds.
     function_calls: usize,
@@ -388,7 +388,7 @@ impl HostBridge {
     ) -> Result<InvocationScope> {
         let mut state = self.lock_state()?;
         if state.invocation.is_some() {
-            return Err(Error::InstanceUnavailable);
+            return Err(Error::InstanceRetired);
         }
 
         state.generation = state
@@ -514,7 +514,7 @@ impl HostBridge {
     }
 
     fn lock_state(&self) -> Result<MutexGuard<'_, BridgeState>> {
-        self.state.lock().map_err(|_| Error::InstanceUnavailable)
+        self.state.lock().map_err(|_| Error::InstanceRetired)
     }
 
     pub(super) fn dispatch_operation(&self, operation: &str, input: &str) -> Result<Value> {
@@ -559,7 +559,7 @@ impl HostBridge {
             "socket.startTls" => self.start_socket_tls(input),
             "websocket.open" => self.open_websocket(input),
             "websocket.upgrade" => self.upgrade_websocket(),
-            _ => Err(Error::PermissionDenied),
+            _ => Err(Error::UnknownBinding),
         }
     }
 
@@ -670,11 +670,19 @@ impl HostBridge {
         let start: FetchStartRequest = serde_json::from_str(input)
             .map_err(|_| Error::InvalidRequest("invalid fetch message".into()))?;
         let service = match start.service {
-            Some(name) => self.services.services.get(&name),
-            None => self.services.outbound.as_ref(),
+            Some(name) => self
+                .services
+                .services
+                .get(&name)
+                .ok_or(Error::UnknownBinding)?,
+            // Without an outbound service, the host allows no origin.
+            None => self
+                .services
+                .outbound
+                .as_ref()
+                .ok_or(Error::PermissionDenied)?,
         }
-        .cloned()
-        .ok_or(Error::PermissionDenied)?;
+        .clone();
 
         let mut request = start
             .request
@@ -747,7 +755,7 @@ impl HostBridge {
                 .get(&message.binding)
                 .and_then(|functions| functions.get(&message.method))
                 .cloned()
-                .ok_or(Error::PermissionDenied)?;
+                .ok_or(Error::UnknownBinding)?;
             let request = FunctionRequest::new(
                 message.method,
                 args,
@@ -953,11 +961,11 @@ impl HostBridge {
         let opened = invocation
             .opened_channels
             .checked_add(1)
-            .ok_or(Error::LimitExceeded(LimitKind::OpenChannels))?;
+            .ok_or(Error::LimitExceeded(LimitKind::ChannelOpens))?;
         check_limit(
-            invocation.limits.open_channels,
+            invocation.limits.channel_opens,
             opened,
-            LimitKind::OpenChannels,
+            LimitKind::ChannelOpens,
         )?;
         invocation.opened_channels = opened;
 
@@ -967,7 +975,7 @@ impl HostBridge {
             .services
             .channels
             .get(&open.service)
-            .ok_or(Error::PermissionDenied)?;
+            .ok_or(Error::UnknownBinding)?;
         let (end, guest) = pair(&invocation.limits);
         let request = ChannelRequest {
             options: open.options,
@@ -1010,11 +1018,11 @@ impl HostBridge {
         let opened = invocation
             .opened_channels
             .checked_add(1)
-            .ok_or(Error::LimitExceeded(LimitKind::OpenChannels))?;
+            .ok_or(Error::LimitExceeded(LimitKind::ChannelOpens))?;
         check_limit(
-            invocation.limits.open_channels,
+            invocation.limits.channel_opens,
             opened,
-            LimitKind::OpenChannels,
+            LimitKind::ChannelOpens,
         )?;
         invocation.opened_channels = opened;
 
@@ -1046,7 +1054,7 @@ impl HostBridge {
     }
 
     /// `new WebSocket(url, protocols)`: start the handshake through the
-    /// WebSocket service. Counts against `Limits::open_channels`.
+    /// WebSocket service. Counts against `Limits::channel_opens`.
     fn open_websocket(&self, input: &str) -> Result<Value> {
         #[derive(Deserialize)]
         #[serde(deny_unknown_fields)]
@@ -1059,11 +1067,11 @@ impl HostBridge {
         let opened = invocation
             .opened_channels
             .checked_add(1)
-            .ok_or(Error::LimitExceeded(LimitKind::OpenChannels))?;
+            .ok_or(Error::LimitExceeded(LimitKind::ChannelOpens))?;
         check_limit(
-            invocation.limits.open_channels,
+            invocation.limits.channel_opens,
             opened,
-            LimitKind::OpenChannels,
+            LimitKind::ChannelOpens,
         )?;
         invocation.opened_channels = opened;
 

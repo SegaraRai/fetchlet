@@ -207,7 +207,7 @@ async fn messages_cross_both_ways_and_close_with_a_handshake() -> anyhow::Result
 }
 
 #[tokio::test]
-async fn a_service_refuses_and_unknown_bindings_are_denied() -> anyhow::Result<()> {
+async fn a_service_refuses_and_unknown_bindings_are_reported() -> anyhow::Result<()> {
     for backend in backends() {
         let (mut app, _, _) = app(backend, Limits::default()).await?;
         assert_eq!(
@@ -216,7 +216,7 @@ async fn a_service_refuses_and_unknown_bindings_are_denied() -> anyhow::Result<(
         );
         assert_eq!(
             app.call_json("unknown", &[]).await?,
-            json!("PERMISSION_DENIED")
+            json!("UNKNOWN_BINDING")
         );
         // Without the Web API profile, the binding has no views to build.
         assert_eq!(
@@ -228,10 +228,10 @@ async fn a_service_refuses_and_unknown_bindings_are_denied() -> anyhow::Result<(
 }
 
 #[tokio::test]
-async fn open_channels_bounds_opens_per_invocation() -> anyhow::Result<()> {
+async fn channel_opens_bounds_opens_per_invocation() -> anyhow::Result<()> {
     for backend in backends() {
         let limits = Limits {
-            open_channels: Some(2),
+            channel_opens: Some(2),
             ..Limits::default()
         };
         let (mut app, _, _) = app(backend, limits).await?;

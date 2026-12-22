@@ -310,14 +310,15 @@ service for in-process APIs alongside actix-web.
 When called as an HTTP service, detailed `fetchlet::Error` values are passed to
 `on_error` while the client receives a generic HTTP status:
 
-| Condition                                      | Status |
-| ---------------------------------------------- | ------ |
-| Invalid request target or body                 | 400    |
-| Permission denied                              | 403    |
-| Request body over budget                       | 413    |
-| URL over budget                                | 414    |
-| Worker closed, failed, or instance unavailable | 503    |
-| No instance free within the queue timeout      | 503    |
-| WebSocket upgrade with all slots taken         | 503    |
-| Deadline exceeded                              | 504    |
-| Anything else                                  | 500    |
+| Condition                                    | Status |
+| -------------------------------------------- | ------ |
+| Invalid request target or body               | 400    |
+| Request body over budget                     | 413    |
+| URL over budget                              | 414    |
+| Request headers over budget                  | 431    |
+| `CONNECT`, `TRACE` or `TRACK` request        | 501    |
+| Worker closed or failed, or instance retired | 503    |
+| No instance free within the queue timeout    | 503    |
+| WebSocket upgrade with all slots taken       | 503    |
+| Deadline exceeded                            | 504    |
+| Anything else, such as an invalid response   | 500    |

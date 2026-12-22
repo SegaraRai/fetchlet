@@ -62,13 +62,13 @@ fn default_services_deny_fetch() {
 }
 
 #[test]
-fn native_protocol_reports_unknown_operations_as_permission_errors() {
+fn native_protocol_reports_unknown_operations() {
     let bridge = HostBridge::default();
     let reply = bridge.dispatch("filesystem.read".into(), "{}".into());
     let reply: Value = serde_json::from_str(&reply).unwrap();
 
     assert_eq!(reply["ok"], false);
-    assert_eq!(reply["error"]["code"], "PERMISSION_DENIED");
+    assert_eq!(reply["error"]["code"], "UNKNOWN_BINDING");
 }
 
 #[test]
@@ -658,7 +658,7 @@ fn function_calls_reach_only_bound_methods_of_their_kind() {
     );
     assert_eq!(
         call("function.call", "absent")["error"]["code"],
-        "PERMISSION_DENIED"
+        "UNKNOWN_BINDING"
     );
     // A sync method cannot start, nor an async method run at once.
     assert_eq!(
@@ -672,7 +672,7 @@ fn function_calls_reach_only_bound_methods_of_their_kind() {
     let unknown = json!({ "binding": "OTHER", "method": "now", "args": [] }).to_string();
     let reply: Value =
         serde_json::from_str(&bridge.dispatch("function.call".into(), unknown)).unwrap();
-    assert_eq!(reply["error"]["code"], "PERMISSION_DENIED");
+    assert_eq!(reply["error"]["code"], "UNKNOWN_BINDING");
 }
 
 #[test]

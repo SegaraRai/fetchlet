@@ -295,7 +295,7 @@ async fn assert_stops(mut app: App, expected: fn(&Error) -> bool, name: &str) ->
     assert!(
         matches!(
             app.call_json("echo", &[json!(1)]).await,
-            Err(Error::InstanceUnavailable)
+            Err(Error::InstanceRetired)
         ),
         "{name}"
     );
@@ -537,7 +537,7 @@ fn a_dropped_call_retires_the_instance() -> TestResult {
             assert!(
                 matches!(
                     app.call_json("echo", &[json!(1)]).await,
-                    Err(Error::InstanceUnavailable)
+                    Err(Error::InstanceRetired)
                 ),
                 "{backend:?}"
             );

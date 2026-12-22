@@ -64,7 +64,7 @@ async fn the_heap_limit_stops_javascript_and_retires_the_instance() -> anyhow::R
             assert!(
                 matches!(
                     app.call_json("ready", &[]).await,
-                    Err(Error::InstanceUnavailable)
+                    Err(Error::InstanceRetired)
                 ),
                 "{backend:?} {export}"
             );

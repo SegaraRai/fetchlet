@@ -19,7 +19,7 @@ pub enum Error {
     #[error("invalid request: {0}")]
     InvalidRequest(String),
     #[error("request body could not be collected: {0}")]
-    Body(BoxError),
+    RequestBody(BoxError),
     #[error("request context could not be serialized: {0}")]
     Context(serde_json::Error),
     #[error(transparent)]
@@ -31,7 +31,7 @@ impl Error {
         match self {
             Self::InvalidOrigin | Self::Context(_) => StatusCode::INTERNAL_SERVER_ERROR,
             Self::InvalidRequestUri(_) | Self::InvalidRequest(_) => StatusCode::BAD_REQUEST,
-            Self::Body(error) => {
+            Self::RequestBody(error) => {
                 let mut cause: Option<&(dyn StdError + 'static)> = Some(error.as_ref());
                 while let Some(current) = cause {
                     if current.is::<LengthLimitError>() {
@@ -46,15 +46,18 @@ impl Error {
                 fetchlet::Error::Overloaded
                 | fetchlet::Error::WorkerClosed
                 | fetchlet::Error::WorkerFailed(_)
-                | fetchlet::Error::InstanceUnavailable
+                | fetchlet::Error::InstanceRetired
                 | fetchlet::Error::InstanceLost(_) => StatusCode::SERVICE_UNAVAILABLE,
                 fetchlet::Error::InvalidRequest(_) => StatusCode::BAD_REQUEST,
-                fetchlet::Error::PermissionDenied => StatusCode::FORBIDDEN,
+                fetchlet::Error::UnsupportedMethod => StatusCode::NOT_IMPLEMENTED,
                 fetchlet::Error::LimitExceeded(fetchlet::LimitKind::RequestBodyBytes) => {
                     StatusCode::PAYLOAD_TOO_LARGE
                 }
                 fetchlet::Error::LimitExceeded(fetchlet::LimitKind::UrlBytes) => {
                     StatusCode::URI_TOO_LONG
+                }
+                fetchlet::Error::LimitExceeded(fetchlet::LimitKind::RequestHeaderBytes) => {
+                    StatusCode::REQUEST_HEADER_FIELDS_TOO_LARGE
                 }
                 _ => StatusCode::INTERNAL_SERVER_ERROR,
             },
@@ -148,15 +151,15 @@ mod tests {
     #[test]
     fn a_body_over_its_limit_is_payload_too_large_even_when_wrapped() {
         assert_eq!(
-            Error::Body(length_limit_error()).status_code(),
+            Error::RequestBody(length_limit_error()).status_code(),
             StatusCode::PAYLOAD_TOO_LARGE
         );
         assert_eq!(
-            Error::Body(Box::new(Wrapped(length_limit_error()))).status_code(),
+            Error::RequestBody(Box::new(Wrapped(length_limit_error()))).status_code(),
             StatusCode::PAYLOAD_TOO_LARGE
         );
         assert_eq!(
-            Error::Body("connection reset".into()).status_code(),
+            Error::RequestBody("connection reset".into()).status_code(),
             StatusCode::BAD_REQUEST
         );
     }
@@ -172,15 +175,20 @@ mod tests {
                 Execution::WorkerFailed("panic".into()),
                 StatusCode::SERVICE_UNAVAILABLE,
             ),
-            (
-                Execution::InstanceUnavailable,
-                StatusCode::SERVICE_UNAVAILABLE,
-            ),
+            (Execution::InstanceRetired, StatusCode::SERVICE_UNAVAILABLE),
             (
                 Execution::InvalidRequest("bad".into()),
                 StatusCode::BAD_REQUEST,
             ),
-            (Execution::PermissionDenied, StatusCode::FORBIDDEN),
+            (Execution::UnsupportedMethod, StatusCode::NOT_IMPLEMENTED),
+            (
+                Execution::PermissionDenied,
+                StatusCode::INTERNAL_SERVER_ERROR,
+            ),
+            (
+                Execution::InvalidResult("bad".into()),
+                StatusCode::INTERNAL_SERVER_ERROR,
+            ),
             (
                 Execution::LimitExceeded(fetchlet::LimitKind::RequestBodyBytes),
                 StatusCode::PAYLOAD_TOO_LARGE,
@@ -190,7 +198,11 @@ mod tests {
                 StatusCode::URI_TOO_LONG,
             ),
             (
-                Execution::LimitExceeded(fetchlet::LimitKind::HeaderBytes),
+                Execution::LimitExceeded(fetchlet::LimitKind::RequestHeaderBytes),
+                StatusCode::REQUEST_HEADER_FIELDS_TOO_LARGE,
+            ),
+            (
+                Execution::LimitExceeded(fetchlet::LimitKind::ResponseHeaderBytes),
                 StatusCode::INTERNAL_SERVER_ERROR,
             ),
             (

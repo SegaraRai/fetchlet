@@ -3,7 +3,8 @@ use std::fmt;
 /// The bound that [`Error::LimitExceeded`](crate::Error::LimitExceeded)
 /// reports.
 ///
-/// A caller budget has the name of its field in [`Limits`](crate::Limits).
+/// A caller budget has the name of its field in [`Limits`](crate::Limits);
+/// `header_bytes` has a kind for requests and one for responses.
 /// `Display` describes the bound for diagnostics; match the variants instead
 /// of its text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -19,8 +20,10 @@ pub enum LimitKind {
     RequestBodyChunks,
     /// `Limits::response_body_bytes`.
     ResponseBodyBytes,
-    /// `Limits::header_bytes`.
-    HeaderBytes,
+    /// `Limits::header_bytes`, for the headers of a request.
+    RequestHeaderBytes,
+    /// `Limits::header_bytes`, for the headers of a response.
+    ResponseHeaderBytes,
     /// `Limits::url_bytes`.
     UrlBytes,
     /// `Limits::bridge_message_bytes`.
@@ -49,8 +52,8 @@ pub enum LimitKind {
     ChannelMessageBytes,
     /// `Limits::channel_buffer_bytes`.
     ChannelBufferBytes,
-    /// `Limits::open_channels`.
-    OpenChannels,
+    /// `Limits::channel_opens`.
+    ChannelOpens,
     /// The memory budget of an isolated instance's process.
     ProcessMemory,
     /// The limit passed to [`Body::collect`](crate::Body::collect).
@@ -75,7 +78,8 @@ impl fmt::Display for LimitKind {
             Self::RequestBodyBytes => "request body bytes",
             Self::RequestBodyChunks => "request body chunks",
             Self::ResponseBodyBytes => "response body bytes",
-            Self::HeaderBytes => "header bytes",
+            Self::RequestHeaderBytes => "request header bytes",
+            Self::ResponseHeaderBytes => "response header bytes",
             Self::UrlBytes => "URL bytes",
             Self::BridgeMessageBytes => "bridge message bytes",
             Self::DigestBytes => "digest bytes",
@@ -90,7 +94,7 @@ impl fmt::Display for LimitKind {
             Self::BackgroundTasks => "background tasks",
             Self::ChannelMessageBytes => "channel message bytes",
             Self::ChannelBufferBytes => "channel buffer bytes",
-            Self::OpenChannels => "open channels",
+            Self::ChannelOpens => "channel opens",
             Self::ProcessMemory => "process memory",
             Self::BodyBytes => "body bytes",
             Self::HeaderCount => "header count",

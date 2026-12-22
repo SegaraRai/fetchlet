@@ -109,7 +109,7 @@ export const channelRegistry: ChannelRegistry = Object.freeze<ChannelRegistry>({
     return acceptedUpgrade;
   },
   open(service, options, listener): number {
-    // Throws for an unknown service or over Limits::open_channels.
+    // Throws for an unknown service or over Limits::channel_opens.
     const id = dispatch<number>("channel.open", {
       service,
       options: options ?? null,
@@ -126,14 +126,14 @@ export const channelRegistry: ChannelRegistry = Object.freeze<ChannelRegistry>({
   },
   connect(address, listener): number {
     // Throws without a socket service, for an address its policy refuses,
-    // or over Limits::open_channels.
+    // or over Limits::channel_opens.
     const id = dispatch<number>("socket.open", address);
     track(id, listener);
     return id;
   },
   websocket(request, listener): number {
     // Throws without a WebSocket service, for an origin its policy refuses,
-    // or over Limits::open_channels.
+    // or over Limits::channel_opens.
     const id = dispatch<number>("websocket.open", request);
     track(id, listener);
     return id;

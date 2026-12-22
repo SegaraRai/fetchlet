@@ -70,7 +70,7 @@ async fn contracts(backend: Backend) -> anyhow::Result<()> {
     assert!(!app.is_reusable());
     assert!(matches!(
         app.call_json("echo", &[json!(42)]).await,
-        Err(Error::InstanceUnavailable)
+        Err(Error::InstanceRetired)
     ));
 
     let mut timed = App::builder(backend)

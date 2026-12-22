@@ -8,16 +8,29 @@ pub enum Error {
     Configuration(String),
     #[error("invalid request: {0}")]
     InvalidRequest(String),
+    /// The host's policy does not allow the operation, or the host configures
+    /// no service for it.
     #[error("host operation is not permitted")]
     PermissionDenied,
+    /// The host has no function, channel, named service or bridge operation
+    /// of the requested name.
+    #[error("the host has no such binding")]
+    UnknownBinding,
+    /// A method that Fetch forbids: `CONNECT`, `TRACE` or `TRACK`.
+    #[error("Fetch does not support the request's method")]
+    UnsupportedMethod,
     #[error("resource limit exceeded: {0}")]
     LimitExceeded(LimitKind),
     #[error("invocation is closed")]
     InvocationClosed,
+    /// A message was sent on a channel, such as a WebSocket, that is closed or
+    /// whose messages ended.
+    #[error("channel is closed")]
+    ChannelClosed,
     #[error("invocation deadline exceeded")]
     DeadlineExceeded,
     #[error("instance cannot be reused after an interrupted or unfinished call")]
-    InstanceUnavailable,
+    InstanceRetired,
     /// JavaScript threw, while the module loaded or in a call.
     #[error("JavaScript execution failed: {0}")]
     JavaScript(Box<JsError>),
@@ -38,8 +51,12 @@ pub enum Error {
     WorkerClosed,
     #[error("application worker failed: {0}")]
     WorkerFailed(String),
+    /// An exchange with another server failed.
     #[error("transport failed: {0}")]
     Transport(String),
+    /// The host lacks a system facility, such as the random source or memory.
+    #[error("unavailable: {0}")]
+    Unavailable(String),
     /// A call to an application from its own host fetch would wait for itself.
     #[error("an application cannot be called from its own host fetch")]
     Reentrant,
@@ -63,19 +80,23 @@ impl Error {
             Self::Configuration(_) => "invalid host configuration",
             Self::InvalidRequest(_) => "invalid host request",
             Self::PermissionDenied => "host operation is not permitted",
+            Self::UnknownBinding => "unknown host binding",
+            Self::UnsupportedMethod => "unsupported request method",
             Self::LimitExceeded(_) => "host resource limit exceeded",
             Self::InvocationClosed => "invocation is closed",
+            Self::ChannelClosed => "channel is closed",
             Self::DeadlineExceeded => "invocation deadline exceeded",
-            Self::InstanceUnavailable => "instance is unavailable",
+            Self::InstanceRetired => "instance is retired",
             Self::JavaScript(_) => "JavaScript execution failed",
             Self::UnknownExport(_) => "unknown application function",
             Self::InvalidResult(_) => "invalid application result",
             Self::Overloaded => "application is overloaded",
             Self::Transport(_) => "host transport failed",
+            Self::Unavailable(_) => "host facility is unavailable",
             Self::WorkerClosed => "application worker is closed",
             Self::WorkerFailed(_) => "application worker failed",
             Self::Reentrant => "reentrant application call",
-            Self::InstanceLost(_) => "instance is unavailable",
+            Self::InstanceLost(_) => "instance is lost",
         }
     }
 
@@ -91,15 +112,19 @@ impl Error {
             Self::Configuration(_) => "CONFIGURATION",
             Self::InvalidRequest(_) => "INVALID_REQUEST",
             Self::PermissionDenied => "PERMISSION_DENIED",
+            Self::UnknownBinding => "UNKNOWN_BINDING",
+            Self::UnsupportedMethod => "UNSUPPORTED_METHOD",
             Self::LimitExceeded(_) => "LIMIT_EXCEEDED",
             Self::InvocationClosed => "INVOCATION_CLOSED",
+            Self::ChannelClosed => "CHANNEL_CLOSED",
             Self::DeadlineExceeded => "DEADLINE_EXCEEDED",
-            Self::InstanceUnavailable => "INSTANCE_UNAVAILABLE",
+            Self::InstanceRetired => "INSTANCE_RETIRED",
             Self::JavaScript(_) => "JAVASCRIPT",
             Self::UnknownExport(_) => "UNKNOWN_EXPORT",
             Self::InvalidResult(_) => "INVALID_RESULT",
             Self::Overloaded => "OVERLOADED",
             Self::Transport(_) => "TRANSPORT",
+            Self::Unavailable(_) => "UNAVAILABLE",
             Self::WorkerClosed => "WORKER_CLOSED",
             Self::WorkerFailed(_) => "WORKER_FAILED",
             Self::Reentrant => "REENTRANT",
@@ -122,9 +147,9 @@ impl From<fetchlet_web::Error> for Error {
         match error {
             fetchlet_web::Error::InvalidRequest(message) => Self::InvalidRequest(message),
             fetchlet_web::Error::LimitExceeded(kind) => Self::LimitExceeded(kind.into()),
-            fetchlet_web::Error::UnknownOperation => Self::PermissionDenied,
+            fetchlet_web::Error::UnknownOperation => Self::UnknownBinding,
             fetchlet_web::Error::NoInvocation => Self::InvocationClosed,
-            fetchlet_web::Error::Unavailable(facility) => Self::Transport(facility.into()),
+            fetchlet_web::Error::Unavailable(facility) => Self::Unavailable(facility.into()),
         }
     }
 }
@@ -138,10 +163,13 @@ mod tests {
             Error::Configuration("secret path /etc/app".into()),
             Error::InvalidRequest("secret header value".into()),
             Error::PermissionDenied,
+            Error::UnknownBinding,
+            Error::UnsupportedMethod,
             Error::LimitExceeded(LimitKind::RequestBodyBytes),
             Error::InvocationClosed,
+            Error::ChannelClosed,
             Error::DeadlineExceeded,
-            Error::InstanceUnavailable,
+            Error::InstanceRetired,
             Error::from(JsError::new("secret stack")),
             Error::UnknownExport("secret name".into()),
             Error::InvalidResult("secret value".into()),
@@ -149,6 +177,8 @@ mod tests {
             Error::WorkerClosed,
             Error::WorkerFailed("secret panic".into()),
             Error::Transport("secret upstream".into()),
+            Error::Unavailable("secret facility".into()),
+            Error::InstanceLost("secret exit".into()),
             Error::Reentrant,
         ]
     }
@@ -204,7 +234,7 @@ mod tests {
         ));
         assert!(matches!(
             Error::from(Web::UnknownOperation),
-            Error::PermissionDenied
+            Error::UnknownBinding
         ));
         assert!(matches!(
             Error::from(Web::NoInvocation),
@@ -212,7 +242,7 @@ mod tests {
         ));
         assert!(matches!(
             Error::from(Web::Unavailable("random source")),
-            Error::Transport(message) if message == "random source"
+            Error::Unavailable(message) if message == "random source"
         ));
     }
 }

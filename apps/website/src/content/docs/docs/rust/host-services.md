@@ -169,7 +169,7 @@ let hosts = HostServices::new().channel(
 ```
 
 - `ChannelEnd` implements `futures::Stream<Item = ChannelEvent>` and
-  `futures::Sink<Message>`, with backpressure bounded by `Limits::open_channels`,
+  `futures::Sink<Message>`, with backpressure bounded by `Limits::channel_opens`,
   `channel_message_bytes`, and `channel_buffer_bytes`.
 - On the JavaScript side, consume the channel with `channel.socket()`
   (WebSocket-style messages) or `channel.stream()` (`{ readable, writable }`
@@ -239,7 +239,7 @@ let hosts = HostServices::new().sockets(SocketService::new(transport, policy));
 - `SocketPolicy` matches exact normalized hostnames/IPs and port ranges; use
   `SocketService::rewrite` to map logical names before authorization and
   `forward_context` to pass the trusted `Context`.
-- Sockets count against `Limits::open_channels`, `channel_message_bytes`, and
+- Sockets count against `Limits::channel_opens`, `channel_message_bytes`, and
   `channel_buffer_bytes`, support half-close (`ChannelEvent::End`) and STARTTLS
   (`ChannelEvent::StartTls` / `ChannelEnd::confirm_tls`), and close when the
   invocation ends.

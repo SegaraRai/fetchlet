@@ -92,6 +92,7 @@ impl From<&Error> for Failure {
             | Error::UnknownExport(detail)
             | Error::InvalidResult(detail)
             | Error::Transport(detail)
+            | Error::Unavailable(detail)
             | Error::WorkerFailed(detail)
             | Error::InstanceLost(detail) => detail.clone(),
             Error::LimitExceeded(kind) => kind.to_string(),
@@ -120,11 +121,14 @@ impl Failure {
             "CONFIGURATION" => Error::Configuration(self.detail),
             "INVALID_REQUEST" => Error::InvalidRequest(self.detail),
             "PERMISSION_DENIED" => Error::PermissionDenied,
+            "UNKNOWN_BINDING" => Error::UnknownBinding,
+            "UNSUPPORTED_METHOD" => Error::UnsupportedMethod,
             "LIMIT_EXCEEDED" => match limit_kind(&self.detail) {
                 Some(kind) => Error::LimitExceeded(kind),
-                None => Error::InstanceUnavailable,
+                None => Error::InstanceRetired,
             },
             "INVOCATION_CLOSED" => Error::InvocationClosed,
+            "CHANNEL_CLOSED" => Error::ChannelClosed,
             "DEADLINE_EXCEEDED" => Error::DeadlineExceeded,
             "JAVASCRIPT" => {
                 Error::from(self.exception.unwrap_or_else(|| JsError::new(self.detail)))
@@ -132,9 +136,10 @@ impl Failure {
             "UNKNOWN_EXPORT" => Error::UnknownExport(self.detail),
             "INVALID_RESULT" => Error::InvalidResult(self.detail),
             "TRANSPORT" => Error::Transport(self.detail),
+            "UNAVAILABLE" => Error::Unavailable(self.detail),
             "REENTRANT" => Error::Reentrant,
             "INSTANCE_LOST" => Error::InstanceLost(self.detail),
-            _ => Error::InstanceUnavailable,
+            _ => Error::InstanceRetired,
         }
     }
 }

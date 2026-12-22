@@ -213,7 +213,7 @@ impl App {
             // Not offered without `hold`.
             Some(Opened::Connection(open)) => {
                 self.close(open.into_scope());
-                return Err(Error::InvalidRequest("unexpected upgrade".into()));
+                return Err(Error::InvalidResult("unexpected upgrade".into()));
             }
         };
         let (parts, body) = response.into_parts();
@@ -254,7 +254,7 @@ impl App {
         }
         self.finish_background().await?;
         if !self.is_reusable() {
-            return Err(Error::InstanceUnavailable);
+            return Err(Error::InstanceRetired);
         }
         let deadline = deadline_after(self.limits.timeout);
         // A trusted Context stays in Rust; JavaScript receives the wire request.
@@ -305,7 +305,10 @@ impl App {
         };
         let stream = wire.stream;
         let upgrade = wire.upgrade;
-        let mut response = match wire.into_http(&self.limits, &mut self.host) {
+        let mut response = match wire
+            .into_http(&self.limits, &mut self.host)
+            .map_err(invalid_response)
+        {
             Ok(response) => response,
             Err(error) => {
                 match stream {
@@ -325,7 +328,8 @@ impl App {
                     self.close(scope);
                     return Err(result
                         .err()
-                        .unwrap_or_else(|| Error::InvalidRequest("unexpected upgrade".into())));
+                        .map(invalid_response)
+                        .unwrap_or_else(|| Error::InvalidResult("unexpected upgrade".into())));
                 }
             };
             response.extensions_mut().insert(ServerWebSocket::new(end));
@@ -369,7 +373,7 @@ impl App {
 
     pub(super) fn begin(&mut self, context: Option<Context>) -> Result<InvocationScope> {
         if !self.is_reusable() {
-            return Err(Error::InstanceUnavailable);
+            return Err(Error::InstanceRetired);
         }
         self.host.begin_with_context(self.limits.clone(), context)
     }
@@ -437,6 +441,15 @@ fn is_websocket_upgrade(request: &Request) -> bool {
                         .any(|token| token.trim().eq_ignore_ascii_case("websocket"))
                 })
             })
+}
+
+/// The host reports a malformed message as `InvalidRequest`. In a response,
+/// the application is at fault and not the request it answers.
+pub(super) fn invalid_response(error: Error) -> Error {
+    match error {
+        Error::InvalidRequest(detail) => Error::InvalidResult(detail),
+        error => error,
+    }
 }
 
 fn invalid_request(error: impl std::fmt::Display) -> Error {

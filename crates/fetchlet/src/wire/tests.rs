@@ -74,7 +74,7 @@ fn excessive_header_counts_return_an_error_without_panicking() {
         .map(|index| (format!("x-{index}"), String::new()))
         .collect();
 
-    assert!(headers_from_wire(headers, None).is_err());
+    assert!(headers_from_wire(headers, None, LimitKind::RequestHeaderBytes).is_err());
 }
 
 #[test]
@@ -211,11 +211,11 @@ async fn forbidden_methods_are_refused_in_both_directions() {
     for method in ["CONNECT", "trace", "Track"] {
         assert!(matches!(
             wire_request(method, None).into_http(&limits, &mut InlineBytes),
-            Err(Error::PermissionDenied)
+            Err(Error::UnsupportedMethod)
         ));
         assert!(matches!(
             WireRequest::from_http(http_request(method, b""), &limits, &mut InlineBytes).await,
-            Err(Error::PermissionDenied)
+            Err(Error::UnsupportedMethod)
         ));
     }
 }
@@ -284,7 +284,7 @@ async fn header_budgets_count_names_and_values_in_both_directions() {
     wire.headers = vec![("abcd".into(), "12345".into())];
     assert!(matches!(
         wire.into_http(&limits, &mut InlineBytes),
-        Err(Error::LimitExceeded(LimitKind::HeaderBytes))
+        Err(Error::LimitExceeded(LimitKind::RequestHeaderBytes))
     ));
 
     let mut request = http_request("GET", b"");
@@ -293,7 +293,16 @@ async fn header_budgets_count_names_and_values_in_both_directions() {
         .insert("abcd", http::HeaderValue::from_static("12345"));
     assert!(matches!(
         WireRequest::from_http(request, &limits, &mut InlineBytes).await,
-        Err(Error::LimitExceeded(LimitKind::HeaderBytes))
+        Err(Error::LimitExceeded(LimitKind::RequestHeaderBytes))
+    ));
+
+    let mut response = crate::Response::new(Body::empty());
+    response
+        .headers_mut()
+        .insert("abcd", http::HeaderValue::from_static("12345"));
+    assert!(matches!(
+        WireResponse::from_http(response, &limits, &mut InlineBytes),
+        Err(Error::LimitExceeded(LimitKind::ResponseHeaderBytes))
     ));
 }
 

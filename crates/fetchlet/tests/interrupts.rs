@@ -104,7 +104,7 @@ async fn assert_stops(
     assert!(
         matches!(
             app.call_json("ready", &[]).await,
-            Err(Error::InstanceUnavailable)
+            Err(Error::InstanceRetired)
         ),
         "{name} {export}"
     );

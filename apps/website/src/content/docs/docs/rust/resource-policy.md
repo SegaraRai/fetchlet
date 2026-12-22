@@ -39,7 +39,7 @@ QuickJS and V8.
 | `background_tasks`        | Maximum `waitUntil` registrations per invocation                                                              |
 | `channel_message_bytes`   | Maximum size of one channel or WebSocket message in either direction                                          |
 | `channel_buffer_bytes`    | Maximum queued bytes per direction on a channel                                                               |
-| `open_channels`           | Channels, sockets, and client WebSockets opened by JS per invocation                                          |
+| `channel_opens`           | Channels, sockets, and client WebSockets opened by JS per invocation                                          |
 | `connection_idle_timeout` | Idle timeout for a held server WebSocket connection                                                           |
 | `connection_lifetime`     | Maximum lifetime of a held server WebSocket connection                                                        |
 

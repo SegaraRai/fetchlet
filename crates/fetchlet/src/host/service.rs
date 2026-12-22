@@ -124,7 +124,11 @@ impl FetchService {
 
             match redirect {
                 Redirect::Manual => return Ok(response),
-                Redirect::Error => return Err(Error::PermissionDenied),
+                Redirect::Error => {
+                    return Err(Error::Transport(
+                        "a redirect the request does not allow".into(),
+                    ));
+                }
                 Redirect::Follow => {}
             }
 
@@ -170,7 +174,11 @@ impl FetchService {
             LimitKind::UrlBytes,
         )?;
         self.policy.check(&request)?;
-        validate_headers(request.headers(), limits.header_bytes)?;
+        validate_headers(
+            request.headers(),
+            limits.header_bytes,
+            LimitKind::RequestHeaderBytes,
+        )?;
         validate_request_body(&request, limits, streamed)?;
 
         let mut url = parse_url(&request.uri().to_string())?;
@@ -190,7 +198,11 @@ impl FetchService {
             request.extensions_mut().remove::<Context>();
         }
         strip_transport_headers(request.headers_mut());
-        validate_headers(request.headers(), limits.header_bytes)?;
+        validate_headers(
+            request.headers(),
+            limits.header_bytes,
+            LimitKind::RequestHeaderBytes,
+        )?;
         if streamed && !self.policy.allows_http1_streaming() {
             request.extensions_mut().insert(RequireHttp2);
         } else {
@@ -229,7 +241,11 @@ fn validate_request_body(request: &Request, limits: &Limits, streamed: bool) -> 
 }
 
 fn validate_response(response: &Response, limits: &Limits) -> Result<()> {
-    validate_headers(response.headers(), limits.header_bytes)?;
+    validate_headers(
+        response.headers(),
+        limits.header_bytes,
+        LimitKind::ResponseHeaderBytes,
+    )?;
 
     // A streamed body is counted as it is read; its declared length is
     // checked now.
@@ -268,18 +284,18 @@ fn request_for_redirect(
     let mut locations = response.headers().get_all(header::LOCATION).iter();
     let location = locations
         .next()
-        .ok_or_else(|| Error::InvalidRequest("missing redirect location".into()))?;
+        .ok_or_else(|| Error::Transport("missing redirect location".into()))?;
 
     if locations.next().is_some() {
-        return Err(Error::InvalidRequest("multiple redirect locations".into()));
+        return Err(Error::Transport("multiple redirect locations".into()));
     }
 
     let location = location
         .to_str()
-        .map_err(|_| Error::InvalidRequest("invalid redirect location".into()))?;
+        .map_err(|_| Error::Transport("invalid redirect location".into()))?;
     let next_url = previous_url
         .join(location)
-        .map_err(|_| Error::InvalidRequest("invalid redirect URL".into()))?;
+        .map_err(|_| Error::Transport("invalid redirect URL".into()))?;
 
     if previous_url.origin() != next_url.origin() {
         remove_credentials(request.headers_mut());
@@ -298,7 +314,7 @@ fn request_for_redirect(
     *request.uri_mut() = next_url
         .as_str()
         .parse()
-        .map_err(|_| Error::InvalidRequest("invalid redirect URI".into()))?;
+        .map_err(|_| Error::Transport("invalid redirect URI".into()))?;
 
     Ok(request)
 }

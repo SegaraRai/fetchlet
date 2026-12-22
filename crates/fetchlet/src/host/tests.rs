@@ -70,7 +70,7 @@ fn forbidden_methods_are_rejected_regardless_of_case() {
 
         assert!(matches!(
             policy().check(&request),
-            Err(Error::PermissionDenied)
+            Err(Error::UnsupportedMethod)
         ));
     }
 }
@@ -206,6 +206,25 @@ async fn redirect_modes_and_hop_limits() {
             passes
         );
         assert_eq!(calls.load(Ordering::SeqCst), expected_calls);
+    }
+}
+
+/// The server's redirect fails the exchange; the request itself was valid.
+#[tokio::test]
+async fn unusable_redirects_are_transport_errors() {
+    for (redirect, location) in [(Redirect::Error, "/next"), (Redirect::Follow, "http://[")] {
+        let service = FetchService::new(
+            transport_fn(move |_| async move { Ok(response(302, Some(location))) }),
+            policy(),
+        );
+        let result = service
+            .execute(
+                request("https://allowed.test/"),
+                redirect,
+                Limits::default(),
+            )
+            .await;
+        assert!(matches!(result, Err(Error::Transport(_))), "{location}");
     }
 }
 

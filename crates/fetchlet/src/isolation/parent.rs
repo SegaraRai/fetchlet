@@ -312,7 +312,7 @@ impl ProcessEngine {
     /// child ends with it.
     async fn run(&mut self, request: Frame) -> anyhow::Result<Value> {
         if !self.is_reusable() {
-            return Err(Error::InstanceUnavailable.into());
+            return Err(Error::InstanceRetired.into());
         }
         self.reusable = false;
         let (sender, mut outcome) = oneshot::channel();

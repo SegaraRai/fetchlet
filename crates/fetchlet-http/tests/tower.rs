@@ -119,6 +119,11 @@ async fn error_details() {
 }
 
 #[tokio::test(flavor = "current_thread")]
+async fn error_statuses() {
+    contract::error_statuses(&Tower).await;
+}
+
+#[tokio::test(flavor = "current_thread")]
 async fn trusted_context() {
     contract::trusted_context(&Tower).await;
 }

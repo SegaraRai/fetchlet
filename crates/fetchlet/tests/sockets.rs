@@ -328,11 +328,11 @@ async fn a_socket_closes_when_its_invocation_ends() -> anyhow::Result<()> {
 }
 
 #[tokio::test]
-async fn sockets_count_against_open_channels() -> anyhow::Result<()> {
+async fn sockets_count_against_channel_opens() -> anyhow::Result<()> {
     for backend in backends() {
         let (sockets, _) = service()?;
         let limits = Limits {
-            open_channels: Some(0),
+            channel_opens: Some(0),
             ..Limits::default()
         };
         let mut app = app(backend, HostServices::new().sockets(sockets), limits)?;

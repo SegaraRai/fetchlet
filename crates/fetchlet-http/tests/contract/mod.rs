@@ -28,6 +28,9 @@ const SOURCE: &str = include_str!("handler.js");
 /// The request body budget of the contract's application, in bytes.
 pub const BODY_BUDGET: usize = 32;
 
+/// The header budget of the contract's application, in bytes.
+pub const HEADER_BUDGET: usize = 1024;
+
 pub const PUBLIC_ORIGIN: &str = "https://public.test:8443";
 
 pub fn backends() -> Vec<Backend> {
@@ -272,6 +275,7 @@ async fn spawn_with(backend: Backend, cancelled_calls: CancelledCalls) -> AppHan
         .host_services(HostServices::new().outbound(api))
         .limits(Limits {
             request_body_bytes: Some(BODY_BUDGET),
+            header_bytes: Some(HEADER_BUDGET),
             ..Limits::default()
         })
         .spawn(worker)
@@ -450,6 +454,43 @@ pub async fn error_details<T: Target>(target: &T) {
         app.shutdown().await.unwrap();
         let reply = target.send(&server, Exchange::get("/closed")).await;
         assert_eq!(reply.status, 503);
+    }
+}
+
+/// A request the application cannot take is the client's error, and a
+/// response that is none is the server's.
+pub async fn error_statuses<T: Target>(target: &T) {
+    const LARGE: &str = match std::str::from_utf8(&[b'x'; HEADER_BUDGET]) {
+        Ok(value) => value,
+        Err(_) => unreachable!(),
+    };
+    for backend in backends() {
+        let options = Options::default();
+        let errors = options.errors.clone();
+        let (app, server) = start(target, backend, options).await;
+        let large = Exchange {
+            headers: vec![("x-large", LARGE)],
+            ..Exchange::get("/")
+        };
+        let trace = Exchange {
+            method: "TRACE",
+            ..Exchange::get("/")
+        };
+        for (exchange, status, detail) in [
+            (large, 431, "request header bytes"),
+            (trace, 501, "does not support"),
+            (Exchange::get("/invalid-status"), 500, "invalid result"),
+            (Exchange::get("/invalid-body"), 500, "invalid result"),
+            (Exchange::get("/invalid-header"), 500, "invalid result"),
+            (Exchange::get("/large-header"), 500, "response header bytes"),
+        ] {
+            let reply = target.send(&server, exchange).await;
+            let error = errors.lock().unwrap().pop().unwrap_or_default();
+            assert_eq!(reply.status, status, "{error}");
+            assert!(error.contains(detail), "{error}");
+        }
+        assert_eq!(target.send(&server, Exchange::get("/")).await.status, 201);
+        app.shutdown().await.unwrap();
     }
 }
 

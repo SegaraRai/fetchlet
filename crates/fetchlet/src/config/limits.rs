@@ -88,7 +88,7 @@ pub struct Limits {
     /// invocation, including refused opens, as `subrequests` counts fetches.
     /// A caller budget; an accepted WebSocket upgrade is bounded by
     /// `Instances::max_held_connections` instead.
-    pub open_channels: Option<usize>,
+    pub channel_opens: Option<usize>,
     /// How long a held connection, such as a server WebSocket, stays open
     /// without a message in either direction. Running out closes it with
     /// code 1001.

@@ -126,6 +126,18 @@ globalThis.fetchletExports = {
     if (request.url.endsWith("/failure")) {
       throw new Error("provider-private-detail");
     }
+    if (request.url.endsWith("/invalid-status")) {
+      return { status: 99, headers: [], body: [] };
+    }
+    if (request.url.endsWith("/invalid-body")) {
+      return { status: 204, headers: [], body: text("body") };
+    }
+    if (request.url.endsWith("/invalid-header")) {
+      return { status: 200, headers: [["invalid name", "value"]], body: [] };
+    }
+    if (request.url.endsWith("/large-header")) {
+      return { status: 200, headers: [["x-large", "x".repeat(1024)]], body: [] };
+    }
     if (request.url.endsWith("/slow")) {
       // Waits for an in-process route that never answers.
       await fetch("https://fetchlet.internal/slow");

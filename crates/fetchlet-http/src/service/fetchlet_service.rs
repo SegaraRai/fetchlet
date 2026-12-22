@@ -149,7 +149,7 @@ impl FetchletService {
             let collected = Limited::new(body, limit)
                 .collect()
                 .await
-                .map_err(Error::Body)?;
+                .map_err(Error::RequestBody)?;
             fetchlet::Body::from(collected.to_bytes())
         };
         let request = Request::from_parts(parts, body);

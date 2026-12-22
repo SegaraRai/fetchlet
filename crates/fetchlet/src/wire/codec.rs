@@ -44,7 +44,7 @@ pub(crate) fn normalize_fetch_method(method: &Method) -> Result<Method> {
         .iter()
         .any(|name| spelling.eq_ignore_ascii_case(name))
     {
-        return Err(Error::PermissionDenied);
+        return Err(Error::UnsupportedMethod);
     }
 
     for name in NORMALIZED {
@@ -58,14 +58,18 @@ pub(crate) fn normalize_fetch_method(method: &Method) -> Result<Method> {
     Ok(method.clone())
 }
 
-pub(crate) fn validate_headers(headers: &http::HeaderMap, limit: Option<usize>) -> Result<()> {
+pub(crate) fn validate_headers(
+    headers: &http::HeaderMap,
+    limit: Option<usize>,
+    resource: LimitKind,
+) -> Result<()> {
     let mut size = 0usize;
     for (name, value) in headers {
         size = size
             .checked_add(name.as_str().len())
             .and_then(|n| n.checked_add(value.as_bytes().len()))
-            .ok_or(Error::LimitExceeded(LimitKind::HeaderBytes))?;
-        check_limit(limit, size, LimitKind::HeaderBytes)?;
+            .ok_or(Error::LimitExceeded(resource))?;
+        check_limit(limit, size, resource)?;
     }
     Ok(())
 }
@@ -73,6 +77,7 @@ pub(crate) fn validate_headers(headers: &http::HeaderMap, limit: Option<usize>) 
 pub(super) fn headers_from_wire(
     pairs: Vec<(String, String)>,
     limit: Option<usize>,
+    resource: LimitKind,
 ) -> Result<http::HeaderMap> {
     let mut headers = http::HeaderMap::new();
     let mut size = 0usize;
@@ -80,8 +85,8 @@ pub(super) fn headers_from_wire(
         size = size
             .checked_add(name.len())
             .and_then(|n| n.checked_add(value.len()))
-            .ok_or(Error::LimitExceeded(LimitKind::HeaderBytes))?;
-        check_limit(limit, size, LimitKind::HeaderBytes)?;
+            .ok_or(Error::LimitExceeded(resource))?;
+        check_limit(limit, size, resource)?;
         let name = HeaderName::from_bytes(name.as_bytes())
             .map_err(|_| Error::InvalidRequest("invalid header name".into()))?;
         let value = HeaderValue::from_bytes(value.as_bytes())
@@ -129,7 +134,11 @@ impl WireRequest {
             .uri(self.url)
             .body(Body::from(body))
             .map_err(|_| Error::InvalidRequest("invalid request URI".into()))?;
-        *request.headers_mut() = headers_from_wire(self.headers, limits.header_bytes)?;
+        *request.headers_mut() = headers_from_wire(
+            self.headers,
+            limits.header_bytes,
+            LimitKind::RequestHeaderBytes,
+        )?;
         Ok(request)
     }
 
@@ -138,7 +147,11 @@ impl WireRequest {
         limits: &Limits,
         bytes: &mut impl BridgeBytes,
     ) -> Result<Self> {
-        validate_headers(request.headers(), limits.header_bytes)?;
+        validate_headers(
+            request.headers(),
+            limits.header_bytes,
+            LimitKind::RequestHeaderBytes,
+        )?;
         let (parts, body) = request.into_parts();
         let url = parts.uri.to_string();
         check_limit(limits.url_bytes, url.len(), LimitKind::UrlBytes)?;
@@ -211,7 +224,11 @@ impl WireResponse {
         let mut response = Response::new(Body::from(body));
         *response.status_mut() = StatusCode::from_u16(self.status)
             .map_err(|_| Error::InvalidRequest("invalid response status".into()))?;
-        *response.headers_mut() = headers_from_wire(self.headers, limits.header_bytes)?;
+        *response.headers_mut() = headers_from_wire(
+            self.headers,
+            limits.header_bytes,
+            LimitKind::ResponseHeaderBytes,
+        )?;
         Ok(response)
     }
 
@@ -227,7 +244,11 @@ impl WireResponse {
         limits: &Limits,
         bytes: &mut impl BridgeBytes,
     ) -> Result<Self> {
-        validate_headers(response.headers(), limits.header_bytes)?;
+        validate_headers(
+            response.headers(),
+            limits.header_bytes,
+            LimitKind::ResponseHeaderBytes,
+        )?;
         let (parts, body) = response.into_parts();
         let status = parts.status.as_u16();
         if !(200..=599).contains(&status) {

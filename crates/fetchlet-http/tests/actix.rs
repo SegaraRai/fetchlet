@@ -150,6 +150,11 @@ async fn error_details() {
 }
 
 #[actix_web::test]
+async fn error_statuses() {
+    contract::error_statuses(&Actix).await;
+}
+
+#[actix_web::test]
 async fn trusted_context() {
     contract::trusted_context(&Actix).await;
 }

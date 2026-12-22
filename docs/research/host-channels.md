@@ -27,7 +27,7 @@ implemented, held connections for the axum and actix integrations:
   `env.NAME.connect(options)` opens a channel of it in the current
   invocation. `channel_fn` adapts an async function; the service gets the
   options, the `Context` and the `ChannelEnd` in a `ChannelRequest`, and
-  its future settles the open in the host pump. `Limits::open_channels`
+  its future settles the open in the host pump. `Limits::channel_opens`
   bounds the opens of one invocation.
 - `@fetchlet/web` builds the channel object, with `opened`, `closed`,
   `close()` and two views: `socket()`, a WebSocket over the message view,
@@ -71,7 +71,7 @@ implemented, held connections for the axum and actix integrations:
   `__fetchletChannelViews.lend` there as a data property before it calls
   the export. A lent channel closes with the invocation, as a
   request-scoped channel does, and does not count against
-  `Limits::open_channels`.
+  `Limits::channel_opens`.
 - `Call` also places byte arrays in the arguments and carries a trusted
   `Context`; `call_with` returns a `CallOutput` whose byte arrays crossed
   beside the JSON. `Functions` methods take byte arrays and return byte
@@ -199,7 +199,7 @@ generations.
 - **Release.** Closing a resource removes its entry and drops the Rust
   value, which cancels its producer. Ending the invocation drops every
   entry. Release is idempotent, as `body.cancel` is.
-- **Budgets.** `Limits::open_channels` bounds the channels of one
+- **Budgets.** `Limits::channel_opens` bounds the channels of one
   invocation, as `subrequests` bounds its fetches. Both are caller budgets.
 - **Wrappers.** Application code never sees a numeric handle. The bridge
   wraps each handle in an object whose identifier is a `#` private field.
@@ -483,7 +483,7 @@ Each step lands with tests at its own boundary:
   - a stale generation, a wrong kind and an identifier from an earlier
     invocation fail;
   - the end of an invocation releases its entries;
-  - `open_channels` is enforced;
+  - `channel_opens` is enforced;
   - the handle operations are added to the bridge fuzz target.
 - **Channels:**
   - message order and the close handshake;

@@ -115,7 +115,7 @@ impl ChannelEnd {
     /// Queue a message for JavaScript, waiting while its queue is full.
     ///
     /// Fails with `LimitExceeded` for a message over
-    /// `Limits::channel_message_bytes`, and with `InvocationClosed` once this
+    /// `Limits::channel_message_bytes`, and with `ChannelClosed` once this
     /// end has closed or JavaScript's end has gone away.
     ///
     /// A message the sink holds goes out first. Dropped while it waits, the
@@ -129,7 +129,7 @@ impl ChannelEnd {
     /// Hold `message` until JavaScript's queue has room for it.
     fn hold(&mut self, message: Message) -> Result<()> {
         if self.closed || self.ended {
-            return Err(Error::InvocationClosed);
+            return Err(Error::ChannelClosed);
         }
         check_limit(
             self.budgets.message_bytes,
@@ -155,7 +155,7 @@ impl ChannelEnd {
                 Poll::Ready(Ok(permit)) => permit.forget(),
                 Poll::Ready(Err(_)) => {
                     self.pending = None;
-                    return Poll::Ready(Err(Error::InvocationClosed));
+                    return Poll::Ready(Err(Error::ChannelClosed));
                 }
             }
         }
@@ -165,7 +165,7 @@ impl ChannelEnd {
         Poll::Ready(
             self.to_guest
                 .send(ChannelEvent::Message(message))
-                .map_err(|_| Error::InvocationClosed),
+                .map_err(|_| Error::ChannelClosed),
         )
     }
 
@@ -182,7 +182,7 @@ impl ChannelEnd {
 
     /// End this end's messages and keep receiving: a socket's half close,
     /// such as when the peer's bytes end. JavaScript's readable ends; later
-    /// sends fail with `InvocationClosed`. Ending twice sends one end.
+    /// sends fail with `ChannelClosed`. Ending twice sends one end.
     pub fn finish(&mut self) {
         if !self.closed && !self.ended {
             self.ended = true;
@@ -264,12 +264,12 @@ impl Sink<Message> for ChannelEnd {
     type Error = Error;
 
     /// Ready once the message held before has room, failing with
-    /// `InvocationClosed` after a close or the end of messages.
+    /// `ChannelClosed` after a close or the end of messages.
     fn poll_ready(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Result<()>> {
         let end = self.get_mut();
         match end.poll_pending(context) {
             Poll::Ready(Ok(())) if end.closed || end.ended => {
-                Poll::Ready(Err(Error::InvocationClosed))
+                Poll::Ready(Err(Error::ChannelClosed))
             }
             polled => polled,
         }
@@ -571,6 +571,6 @@ mod tests {
             ))))
         );
         let ready = poll_fn(|context| Pin::new(&mut end).poll_ready(context)).await;
-        assert!(matches!(ready, Err(Error::InvocationClosed)));
+        assert!(matches!(ready, Err(Error::ChannelClosed)));
     }
 }

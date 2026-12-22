@@ -226,12 +226,9 @@ impl RemoteLink {
     /// Send a request and wait for its reply. The lock on the replies keeps
     /// each reply with its request when several threads of the engine ask.
     fn request(&self, frame: &Frame) -> Result<Frame> {
-        let replies = self
-            .replies
-            .lock()
-            .map_err(|_| Error::InstanceUnavailable)?;
-        self.send(frame).map_err(|_| Error::InstanceUnavailable)?;
-        replies.recv().map_err(|_| Error::InstanceUnavailable)
+        let replies = self.replies.lock().map_err(|_| Error::InstanceRetired)?;
+        self.send(frame).map_err(|_| Error::InstanceRetired)?;
+        replies.recv().map_err(|_| Error::InstanceRetired)
     }
 
     pub fn dispatch(&self, operation: String, input: String) -> String {
@@ -240,7 +237,7 @@ impl RemoteLink {
         }
         match self.request(&Frame::Dispatch { operation, input }) {
             Ok(Frame::Reply(reply)) => reply,
-            Ok(_) => encode_reply(Err(Error::InstanceUnavailable)).to_string(),
+            Ok(_) => encode_reply(Err(Error::InstanceRetired)).to_string(),
             Err(error) => encode_reply(Err(error)).to_string(),
         }
     }
@@ -294,11 +291,8 @@ impl RemoteLink {
         };
         // The lock on the replies keeps the frame out of another thread's
         // request and its reply.
-        let _replies = self
-            .replies
-            .lock()
-            .map_err(|_| Error::InstanceUnavailable)?;
-        self.send(&frame).map_err(|_| Error::InstanceUnavailable)?;
+        let _replies = self.replies.lock().map_err(|_| Error::InstanceRetired)?;
+        self.send(&frame).map_err(|_| Error::InstanceRetired)?;
         Ok(handle)
     }
 
@@ -306,7 +300,7 @@ impl RemoteLink {
         match self.request(&Frame::TakeBytes(handle))? {
             Frame::Bytes(Ok(bytes)) => Ok(Bytes::from(bytes)),
             Frame::Bytes(Err(failure)) => Err(failure.into_error()),
-            _ => Err(Error::InstanceUnavailable),
+            _ => Err(Error::InstanceRetired),
         }
     }
 
