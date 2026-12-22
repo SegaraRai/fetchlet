@@ -73,10 +73,10 @@ pub(crate) fn host_services(message: &str, api: Arc<ProjectsApi>) -> Result<Host
         .internal(RUST_ORIGIN, router_transport(api_router(api)))?
         .into_service();
 
-    HostServices::new()
-        .env("MESSAGE", message)?
+    Ok(HostServices::new()
+        .env("MESSAGE", message)
         .outbound(service.clone())
-        .service("RUST", service)
+        .service("RUST", service))
 }
 
 async fn count_calls(State(api): Api, request: Request, next: Next) -> Response {

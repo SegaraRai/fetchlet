@@ -116,7 +116,7 @@ async fn cancellation_backpressure_and_shutdown() -> anyhow::Result<()> {
         );
         let handle = App::builder(backend)
             .module(Module::new(SOURCE))
-            .host_services(HostServices::new().service("SIGNAL", service)?)
+            .host_services(HostServices::new().service("SIGNAL", service))
             .spawn(WorkerOptions::new(NonZeroUsize::new(1).unwrap()))
             .await?;
         assert_eq!(handle.call_json("sequence", &[]).await?, json!(1));

@@ -30,8 +30,8 @@ let service = FetchService::new(
 
 let hosts = HostServices::new()
     .outbound(service.clone())
-    .service("API", service)?
-    .env("APP_ENV", "production")?;
+    .service("API", service)
+    .env("APP_ENV", "production");
 
 let mut app = App::builder(Backend::quickjs())
     .module(Module::new(bundle))
@@ -45,6 +45,10 @@ In JavaScript, these appear on `fetchlet.env` (or via `getBindings()` from
 - `fetch(url, init)` calls `outbound`
 - `env.API.fetch(url, init)` calls the named service `"API"`
 - `env.APP_ENV` reads `"production"`
+
+All bindings share one namespace. A name bound twice fails with
+`Error::Configuration` when the app is built or spawned, so the builder methods
+themselves chain without `?`.
 
 Bindings are read-only and fixed before modules evaluate. Only expose values
 JavaScript needs to read — keep upstream API keys and tokens in Rust using
@@ -81,7 +85,7 @@ let db = Functions::new()
         Ok(json!(escape(&text)))
     });
 
-let hosts = HostServices::new().functions("DB", db)?;
+let hosts = HostServices::new().functions("DB", db);
 ```
 
 ```js

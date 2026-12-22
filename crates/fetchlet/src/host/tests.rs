@@ -288,11 +288,16 @@ async fn response_and_request_limits_are_enforced() {
 
 #[test]
 fn binding_names_cannot_shadow_services_or_use_prototype_tricks() {
-    let hosts = HostServices::new().env("MODE", "test").unwrap();
-    assert!(hosts.clone().env("MODE", "again").is_err());
-    assert!(hosts.env("property.name", "test").is_ok());
+    let hosts = HostServices::new().env("MODE", "test");
+    assert!(hosts.clone().env("MODE", "again").validate().is_err());
+    assert!(hosts.env("property.name", "test").validate().is_ok());
     // JS bindings use a null-prototype object, so these are ordinary names.
-    assert!(HostServices::new().env("__proto__", "value").is_ok());
+    assert!(
+        HostServices::new()
+            .env("__proto__", "value")
+            .validate()
+            .is_ok()
+    );
 }
 
 #[tokio::test]
@@ -637,9 +642,7 @@ async fn streamed_bodies_count_against_the_request_budget_as_they_are_read() {
 fn process_env_binds_both_env_and_process_env_without_duplicates() {
     let hosts = HostServices::new()
         .env("PRIVATE", "secret")
-        .unwrap()
-        .process_env("PUBLIC_KEY", "abc")
-        .unwrap();
+        .process_env("PUBLIC_KEY", "abc");
     assert_eq!(hosts.env.get("PRIVATE").map(String::as_str), Some("secret"));
     assert_eq!(hosts.env.get("PUBLIC_KEY").map(String::as_str), Some("abc"));
     assert!(!hosts.process_env.contains_key("PRIVATE"));
@@ -648,7 +651,7 @@ fn process_env_binds_both_env_and_process_env_without_duplicates() {
         Some("abc")
     );
     assert!(matches!(
-        hosts.clone().process_env("PRIVATE", "dup"),
+        hosts.clone().process_env("PRIVATE", "dup").validate(),
         Err(Error::Configuration(_))
     ));
 }

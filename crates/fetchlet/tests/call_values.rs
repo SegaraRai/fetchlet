@@ -39,7 +39,7 @@ fn services() -> HostServices {
             request.context().get::<Caller>().map(|caller| caller.0)
         ))
     });
-    HostServices::new().functions("KEYS", keys).unwrap()
+    HostServices::new().functions("KEYS", keys)
 }
 
 fn limits() -> Limits {

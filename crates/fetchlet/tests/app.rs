@@ -11,7 +11,7 @@ const SOURCE: &str = include_str!("fixtures/app.js");
 fn app(backend: Backend) -> App {
     App::builder(backend)
         .module(Module::new(SOURCE))
-        .host_services(HostServices::new().env("MODE", "test").unwrap())
+        .host_services(HostServices::new().env("MODE", "test"))
         .limits(Limits {
             timeout: Some(Duration::from_millis(100)),
             ..Limits::default()

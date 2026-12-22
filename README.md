@@ -100,7 +100,7 @@ async fn main() -> anyhow::Result<()> {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:3000").await?;
     println!("Listening on http://127.0.0.1:3000");
     Server::new("build")
-        .host_services(|| HostServices::new().env("APP_NAME", "fetchlet"))
+        .host_services(|| Ok(HostServices::new().env("APP_NAME", "fetchlet")))
         .serve(listener)
         .await?;
     Ok(())

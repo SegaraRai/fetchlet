@@ -10,6 +10,10 @@ use super::websocket::WebSocketService;
 use crate::{Error, Result};
 
 /// Fixed bindings and services for one App. No process environment is inherited.
+///
+/// Env values, services, channels and functions share the names of `env`. A
+/// name bound twice, or a [`Functions`] binding with an invalid method, fails
+/// with `Configuration` when an App is built or spawned with these services.
 #[derive(Clone, Default)]
 pub struct HostServices {
     pub(crate) outbound: Option<FetchService>,
@@ -21,6 +25,8 @@ pub struct HostServices {
     pub(crate) process_env: BTreeMap<String, String>,
     pub(crate) functions: BTreeMap<String, Functions>,
     pub(crate) console: Option<ConsoleSink>,
+    /// The first invalid binding, reported when an App is built.
+    invalid: Option<String>,
 }
 
 impl HostServices {
@@ -33,10 +39,10 @@ impl HostServices {
         self
     }
 
-    pub fn service(mut self, name: impl Into<String>, service: FetchService) -> Result<Self> {
-        let name = self.unbound(name.into())?;
+    pub fn service(mut self, name: impl Into<String>, service: FetchService) -> Self {
+        let name = self.bind(name.into());
         self.services.insert(name, service);
-        Ok(self)
+        self
     }
 
     /// Serve `connect(address, options)` from `fetchlet/runtime`: each
@@ -60,38 +66,49 @@ impl HostServices {
     /// Bind a channel service under `name` in `env`. JavaScript opens a
     /// channel with `env.NAME.connect(options)`; the channel belongs to that
     /// invocation and closes when it ends.
-    pub fn channel(
-        mut self,
-        name: impl Into<String>,
-        service: impl ChannelService,
-    ) -> Result<Self> {
-        let name = self.unbound(name.into())?;
+    pub fn channel(mut self, name: impl Into<String>, service: impl ChannelService) -> Self {
+        let name = self.bind(name.into());
         self.channels.insert(name, Arc::new(service));
-        Ok(self)
+        self
     }
 
     /// Bind Rust functions under `name` in `env`. JavaScript calls each
     /// method as `env.NAME.method(...args)`; see [`Functions`] for how
-    /// arguments, results and errors cross. A method named `then`, or one
-    /// added twice, fails with `Configuration`.
-    pub fn functions(mut self, name: impl Into<String>, functions: Functions) -> Result<Self> {
-        functions.validate()?;
-        let name = self.unbound(name.into())?;
+    /// arguments, results and errors cross. A method cannot be named
+    /// `then` or added twice.
+    pub fn functions(mut self, name: impl Into<String>, functions: Functions) -> Self {
+        let name = self.bind(name.into());
+        if let Err(message) = functions.validate() {
+            self.invalid
+                .get_or_insert_with(|| format!("binding {name}: {message}"));
+        }
         self.functions.insert(name, functions);
-        Ok(self)
+        self
     }
 
-    /// `name`, if no binding has it yet: env values, services, channels and
-    /// functions share one namespace.
-    fn unbound(&self, name: String) -> Result<String> {
-        if self.services.contains_key(&name)
+    /// `name`, recorded as invalid if a binding has it already.
+    fn bind(&mut self, name: String) -> String {
+        let bound = self.services.contains_key(&name)
             || self.env.contains_key(&name)
             || self.channels.contains_key(&name)
-            || self.functions.contains_key(&name)
-        {
-            return Err(Error::Configuration("duplicate binding".into()));
+            || self.functions.contains_key(&name);
+        if bound {
+            self.invalid
+                .get_or_insert_with(|| format!("duplicate binding {name}"));
         }
-        Ok(name)
+        name
+    }
+
+    /// Fail with the first invalid binding.
+    #[cfg_attr(
+        not(any(feature = "boa", feature = "quickjs", feature = "v8", test)),
+        allow(dead_code, reason = "only an App checks its bindings")
+    )]
+    pub(crate) fn validate(&self) -> Result<()> {
+        match &self.invalid {
+            Some(message) => Err(Error::Configuration(message.clone())),
+            None => Ok(()),
+        }
     }
 
     /// Sends `console.debug`, `log`, `info`, `warn` and `error` of the App's
@@ -103,26 +120,22 @@ impl HostServices {
         self
     }
 
-    pub fn env(mut self, name: impl Into<String>, value: impl Into<String>) -> Result<Self> {
-        let name = self.unbound(name.into())?;
+    pub fn env(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
+        let name = self.bind(name.into());
         let value = value.into();
         self.env.insert(name, value);
-        Ok(self)
+        self
     }
 
     /// Bind a string value in `fetchlet.env` and also expose it on Node's
     /// `process.env`. Use this opt-in method for third-party libraries that
     /// read `process.env.KEY` directly; ordinary [`env`](Self::env) bindings
     /// stay out of `process.env`.
-    pub fn process_env(
-        mut self,
-        name: impl Into<String>,
-        value: impl Into<String>,
-    ) -> Result<Self> {
-        let name = self.unbound(name.into())?;
+    pub fn process_env(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
+        let name = self.bind(name.into());
         let value = value.into();
         self.env.insert(name.clone(), value.clone());
         self.process_env.insert(name, value);
-        Ok(self)
+        self
     }
 }

@@ -163,7 +163,7 @@ fn services() -> HostServices {
         tokio::time::sleep(DELAY).await;
         Ok(json!(step))
     });
-    HostServices::new().functions("DELAY", delay).unwrap()
+    HostServices::new().functions("DELAY", delay)
 }
 
 fn build_with(
@@ -359,7 +359,6 @@ fn channel_services() -> HostServices {
                 Ok(())
             }),
         )
-        .unwrap()
         .channel(
             "FLOOD",
             fetchlet::channel_fn(|request| async move {
@@ -375,7 +374,6 @@ fn channel_services() -> HostServices {
                 Ok(())
             }),
         )
-        .unwrap()
 }
 
 fn channels_cross_the_process_boundary() -> TestResult {

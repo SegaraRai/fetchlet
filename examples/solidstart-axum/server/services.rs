@@ -17,7 +17,7 @@ pub(crate) fn host_services(message: &str) -> Result<HostServices> {
         policy,
     );
 
-    HostServices::new()
-        .env("MESSAGE", message)?
-        .service("RUST", service)
+    Ok(HostServices::new()
+        .env("MESSAGE", message)
+        .service("RUST", service))
 }

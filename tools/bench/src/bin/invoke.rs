@@ -91,8 +91,8 @@ fn host_services() -> Result<HostServices> {
         policy,
     );
     Ok(HostServices::new()
-        .env("MESSAGE", "m")?
-        .service("RUST", service)?)
+        .env("MESSAGE", "m")
+        .service("RUST", service))
 }
 
 fn app(name: &str, source: &str, handler: &str) -> Result<App> {

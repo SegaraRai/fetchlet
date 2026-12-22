@@ -91,7 +91,7 @@ let db = Functions::new().method("query", |req: FunctionRequest| async move {
 });
 
 Server::new("build")
-    .host_services(move || HostServices::new().functions("DB", db.clone()))
+    .host_services(move || Ok(HostServices::new().functions("DB", db.clone())))
     .serve(listener)
     .await?;`,
   },
@@ -168,7 +168,7 @@ const hostBoundarySnippet = `let router = OriginRouter::new()
     });
 
 Server::new("build")
-    .host_services(move || HostServices::new().outbound(router.clone()))
+    .host_services(move || Ok(HostServices::new().outbound(router.clone())))
     .limits(Limits {
         timeout: Some(Duration::from_secs(5)),
         heap_bytes: Some(64 * 1024 * 1024),

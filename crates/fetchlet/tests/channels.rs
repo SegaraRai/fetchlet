@@ -92,7 +92,6 @@ fn services(sent: Arc<AtomicUsize>) -> (HostServices, Held) {
                 Ok(())
             }),
         )
-        .unwrap()
         .channel(
             "SPLIT",
             channel_fn(|request| async move {
@@ -100,7 +99,6 @@ fn services(sent: Arc<AtomicUsize>) -> (HostServices, Held) {
                 Ok(())
             }),
         )
-        .unwrap()
         .channel(
             "POUR",
             // FLOOD through the sink, which waits for room as send does.
@@ -117,12 +115,10 @@ fn services(sent: Arc<AtomicUsize>) -> (HostServices, Held) {
                 Ok(())
             }),
         )
-        .unwrap()
         .channel(
             "REFUSE",
             channel_fn(|_| async { Err(Error::PermissionDenied) }),
         )
-        .unwrap()
         .channel(
             "HOLD",
             channel_fn(move |request| {
@@ -138,7 +134,6 @@ fn services(sent: Arc<AtomicUsize>) -> (HostServices, Held) {
                 }
             }),
         )
-        .unwrap()
         .channel(
             "DROP",
             // Keeps its end without reading, then goes away.
@@ -151,7 +146,6 @@ fn services(sent: Arc<AtomicUsize>) -> (HostServices, Held) {
                 Ok(())
             }),
         )
-        .unwrap()
         .channel(
             "FLOOD",
             channel_fn(move |request| {
@@ -170,8 +164,7 @@ fn services(sent: Arc<AtomicUsize>) -> (HostServices, Held) {
                     Ok(())
                 }
             }),
-        )
-        .unwrap();
+        );
     (hosts, held)
 }
 
@@ -373,18 +366,25 @@ async fn ends_are_streams_and_sinks() -> anyhow::Result<()> {
 #[test]
 fn bindings_share_one_namespace() {
     let service = || channel_fn(|_| async { Ok(()) });
-    assert!(
+    let build = |hosts: HostServices| {
+        App::builder(backends()[0])
+            .module(Module::new("globalThis.fetchletExports = {};"))
+            .host_services(hosts)
+            .build()
+            .map(drop)
+    };
+    for hosts in [
         HostServices::new()
             .env("NAME", "value")
-            .unwrap()
-            .channel("NAME", service())
-            .is_err()
-    );
-    assert!(
+            .channel("NAME", service()),
         HostServices::new()
             .channel("NAME", service())
-            .unwrap()
-            .env("NAME", "value")
-            .is_err()
-    );
+            .env("NAME", "value"),
+    ] {
+        assert!(matches!(
+            build(hosts),
+            Err(Error::Configuration(message)) if message == "duplicate binding NAME"
+        ));
+    }
+    assert!(build(HostServices::new().channel("NAME", service())).is_ok());
 }

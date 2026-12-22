@@ -32,7 +32,7 @@ let service = OriginRouter::new()
 
 let hosts = HostServices::new()
     .outbound(service.clone())
-    .service("API", service)?;
+    .service("API", service);
 ```
 
 | API                                 | Role                                                                           |

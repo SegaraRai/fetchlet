@@ -142,9 +142,9 @@ fn host_services() -> fetchlet::Result<HostServices> {
         }),
         policy,
     );
-    HostServices::new()
-        .env("MESSAGE", "Welcome.")?
-        .service("RUST", service)
+    Ok(HostServices::new()
+        .env("MESSAGE", "Welcome.")
+        .service("RUST", service))
 }
 
 async fn spawn(build: &std::path::Path, name: &str) -> Result<AppHandle> {

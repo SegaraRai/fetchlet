@@ -377,7 +377,7 @@ async fn socket_signals_are_refused_out_of_place() -> anyhow::Result<()> {
         let (sockets, _) = service()?;
         let hosts = HostServices::new()
             .sockets(sockets)
-            .channel("ECHO", fetchlet::channel_fn(|_| async { Ok(()) }))?;
+            .channel("ECHO", fetchlet::channel_fn(|_| async { Ok(()) }));
         let mut app = app(backend, hosts, Limits::default())?;
         assert_eq!(
             app.call_json("misplaced", &args(&[json!("db.internal"), json!(5432)]))

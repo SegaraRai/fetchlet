@@ -17,7 +17,7 @@ pub(crate) fn host_services(message: &str) -> Result<HostServices> {
         policy,
     );
 
-    HostServices::new()
-        .process_env("NUXT_MESSAGE", message)?
-        .service("RUST", service)
+    Ok(HostServices::new()
+        .process_env("NUXT_MESSAGE", message)
+        .service("RUST", service))
 }

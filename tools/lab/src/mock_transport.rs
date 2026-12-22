@@ -26,10 +26,10 @@ pub fn services() -> fetchlet::Result<HostServices> {
             Ok(())
         });
 
-    HostServices::new()
+    Ok(HostServices::new()
         .outbound(service.clone())
-        .service("API", service)?
-        .env("MODE", "mock")
+        .service("API", service)
+        .env("MODE", "mock"))
 }
 
 async fn respond(request: fetchlet::Request) -> fetchlet::Result<Response> {

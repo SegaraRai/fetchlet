@@ -4,7 +4,6 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use super::{FunctionError, FunctionRequest, FunctionResponse};
-use crate::Error;
 
 /// The future of an async method of a [`Functions`] binding.
 pub type FunctionFuture =
@@ -34,7 +33,7 @@ type SyncMethod = dyn Fn(FunctionRequest) -> Result<FunctionResponse, FunctionEr
 #[derive(Clone, Default)]
 pub struct Functions {
     methods: BTreeMap<String, Method>,
-    /// The first name that cannot be a method, reported when bound.
+    /// The first name that cannot be a method, reported when an App is built.
     invalid: Option<String>,
 }
 
@@ -98,14 +97,13 @@ impl Functions {
         self
     }
 
-    pub(crate) fn validate(&self) -> crate::Result<()> {
+    /// Why the methods cannot be bound, if they cannot.
+    pub(crate) fn validate(&self) -> Result<(), String> {
         match &self.invalid {
-            Some(name) if name == "then" => Err(Error::Configuration(
-                "a function binding cannot have a method named then".into(),
-            )),
-            Some(name) => Err(Error::Configuration(format!(
-                "duplicate function method {name}"
-            ))),
+            Some(name) if name == "then" => {
+                Err("a function binding cannot have a method named then".into())
+            }
+            Some(name) => Err(format!("duplicate function method {name}")),
             None => Ok(()),
         }
     }

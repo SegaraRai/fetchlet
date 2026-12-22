@@ -57,7 +57,7 @@ async fn main() -> Result<()> {
     let app = App::builder(backend()?)
         .module(Module::new(artifact.server_source()?).requires(artifact.requirements()))
         .fetch_handler(artifact.handler())
-        .host_services(HostServices::new().env("GREETING", "Hello")?)
+        .host_services(HostServices::new().env("GREETING", "Hello"))
         .spawn(worker)
         .await?;
     let arguments: Vec<Value> = arguments

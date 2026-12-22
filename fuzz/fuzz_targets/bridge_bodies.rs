@@ -424,8 +424,7 @@ fuzz_target!(|data: &[u8]| {
         .sockets(sockets)
         .websockets(websockets)
         .channel(SERVICES[0], accepting)
-        .and_then(|services| services.channel(SERVICES[1], refusing))
-        .expect("services");
+        .channel(SERVICES[1], refusing);
     let mut harness = BridgeHarness::new(services);
     let mut model = Model::default();
 

@@ -71,7 +71,7 @@ fn services() -> HostServices {
             tokio::time::sleep(SLEEP).await;
             Ok(Value::Null)
         });
-    HostServices::new().functions("CLOCK", clock).unwrap()
+    HostServices::new().functions("CLOCK", clock)
 }
 
 fn build(backend: Backend, source: &str, limits: Limits) -> fetchlet::Result<App> {

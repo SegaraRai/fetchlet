@@ -100,9 +100,9 @@ fn services(internal: Arc<Internal>) -> fetchlet::Result<HostServices> {
             }),
         )?;
     let service = router.into_service();
-    HostServices::new()
+    Ok(HostServices::new()
         .outbound(service.clone())
-        .service("API", service)
+        .service("API", service))
 }
 
 fn limits() -> Limits {

@@ -203,9 +203,7 @@ fn functions(state: Arc<State>) -> Functions {
 fn services(state: Arc<State>) -> HostServices {
     HostServices::new()
         .env("MODE", "test")
-        .unwrap()
         .functions("DB", functions(state))
-        .unwrap()
 }
 
 fn limits() -> Limits {
@@ -474,20 +472,50 @@ async fn a_method_cannot_call_its_own_application() -> anyhow::Result<()> {
     Ok(())
 }
 
-#[test]
-fn bindings_refuse_then_duplicates_and_taken_names() {
-    let configuration =
-        |result: fetchlet::Result<HostServices>| matches!(result, Err(Error::Configuration(_)));
+#[tokio::test]
+async fn invalid_bindings_fail_when_the_app_is_built_or_spawned() {
+    let app = |hosts: HostServices| {
+        App::builder(backends()[0])
+            .module(Module::new("globalThis.fetchletExports = {};"))
+            .host_services(hosts)
+    };
     let then = Functions::new().method("then", |_| async { Ok(Value::Null) });
-    assert!(configuration(HostServices::new().functions("A", then)));
     let twice = Functions::new()
         .sync_method("run", |_| Ok(Value::Null))
         .method("run", |_| async { Ok(Value::Null) });
-    assert!(configuration(HostServices::new().functions("A", twice)));
-    let taken = HostServices::new().env("A", "value").unwrap();
-    assert!(configuration(taken.functions("A", Functions::new())));
-    let bound = HostServices::new()
-        .functions("A", Functions::new())
-        .unwrap();
-    assert!(configuration(bound.env("A", "value")));
+    for (hosts, expected) in [
+        (
+            HostServices::new().functions("A", then),
+            "binding A: a function binding cannot have a method named then",
+        ),
+        (
+            HostServices::new().functions("A", twice),
+            "binding A: duplicate function method run",
+        ),
+        (
+            HostServices::new()
+                .env("A", "value")
+                .functions("A", Functions::new()),
+            "duplicate binding A",
+        ),
+        // The first invalid binding is the one reported.
+        (
+            HostServices::new()
+                .functions("A", Functions::new())
+                .env("A", "value")
+                .env("B", "value")
+                .env("B", "value"),
+            "duplicate binding A",
+        ),
+    ] {
+        assert!(matches!(
+            app(hosts.clone()).build(),
+            Err(Error::Configuration(message)) if message == expected
+        ));
+        let worker = WorkerOptions::new(NonZeroUsize::new(1).unwrap());
+        assert!(matches!(
+            app(hosts).spawn(worker).await,
+            Err(Error::Configuration(message)) if message == expected
+        ));
+    }
 }

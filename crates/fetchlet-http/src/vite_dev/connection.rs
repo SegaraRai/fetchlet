@@ -136,7 +136,7 @@ impl ViteDev {
     pub fn host_services(&self, services: HostServices) -> fetchlet::Result<HostServices> {
         let policy = FetchPolicy::deny_all().allow_origin(BINDING_ORIGIN)?;
         let connection = self.clone();
-        services.service(
+        Ok(services.service(
             VITE_BINDING,
             FetchService::new(
                 transport_fn(move |request: fetchlet::Request| {
@@ -145,7 +145,7 @@ impl ViteDev {
                 }),
                 policy,
             ),
-        )
+        ))
     }
 
     /// A Tower service that answers the `GET` and `HEAD` requests Vite

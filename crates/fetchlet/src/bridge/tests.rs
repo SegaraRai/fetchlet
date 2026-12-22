@@ -634,7 +634,7 @@ fn function_bridge() -> HostBridge {
     let functions = crate::Functions::new()
         .method("later", |_| async { Ok(json!("later")) })
         .sync_method("now", |_| Ok(json!("now")));
-    HostBridge::new(HostServices::new().functions("FN", functions).unwrap())
+    HostBridge::new(HostServices::new().functions("FN", functions))
 }
 
 fn function_call(method: &str) -> String {

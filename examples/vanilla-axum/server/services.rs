@@ -25,10 +25,10 @@ pub(crate) fn host_services(message: &str) -> Result<HostServices> {
         policy,
     );
 
-    HostServices::new()
-        .env("MESSAGE", message)?
-        .service("RUST", service)?
-        .channel("PROGRESS", channel_fn(progress))
+    Ok(HostServices::new()
+        .env("MESSAGE", message)
+        .service("RUST", service)
+        .channel("PROGRESS", channel_fn(progress)))
 }
 
 #[derive(Deserialize)]
