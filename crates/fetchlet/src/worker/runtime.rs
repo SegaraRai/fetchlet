@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use tokio::sync::{mpsc, oneshot, watch};
 
 use super::lifecycle::WorkerStatus;
+use super::observation::{BackgroundObservation, Observation};
 use super::protocol::{Command, Queued};
 use super::streaming::stream_response_body;
 use super::{CancelledCalls, PoolState, WorkerOptions};
@@ -274,7 +275,11 @@ impl Pool {
                 () = sleep(idle_timeout), if idle_timeout.is_some() => Next::Idle,
             };
             self.lock_state().idle -= 1;
-            let Queued { command, ticket } = match next {
+            let Queued {
+                command,
+                ticket,
+                observation,
+            } = match next {
                 Next::Shutdown => {
                     // Accepted commands still run; no new ones arrive.
                     self.receiver.lock().await.close();
@@ -293,19 +298,24 @@ impl Pool {
             if command.is_cancelled() || !ticket.start() {
                 continue;
             }
+            let observation = observation.start();
             let instance = match app.as_mut() {
                 Some(instance) => instance,
                 None => match self.rebuild() {
                     Ok(instance) => app.insert(instance),
                     Err(error) => {
+                        finish(observation, Some(&error));
                         command.reject(error);
                         continue;
                     }
                 },
             };
-            command.execute(instance, execution, stopping.clone()).await;
+            let background = observation.as_ref().and_then(Observation::background);
+            command
+                .execute(instance, execution, stopping.clone(), observation)
+                .await;
             // Background work runs after the reply, before the next command.
-            let _ = instance.finish_background().await;
+            finish_background(instance, background).await;
             // A retired instance is replaced now, while other workers serve
             // the queue, rather than when the next command arrives. A build
             // that fails is retried, and reported, by the next command.
@@ -415,11 +425,12 @@ impl Command {
         app: &mut App,
         execution: Execution,
         stopping: watch::Receiver<bool>,
+        mut observation: Option<Observation>,
     ) {
-        let finish = execution.cancelled_calls == CancelledCalls::Finish;
+        let finish_cancelled = execution.cancelled_calls == CancelledCalls::Finish;
         match self {
             Self::Call { call, reply } => {
-                complete(reply, app.call_with(call), finish).await;
+                complete(reply, app.call_with(call), finish_cancelled, observation).await;
             }
             Self::Fetch {
                 request,
@@ -427,7 +438,7 @@ impl Command {
                 mut reply,
             } => {
                 let disconnect = app.disconnect();
-                let head = if finish {
+                let head = if finish_cancelled {
                     // The handler sees its request's signal abort when the
                     // caller leaves, and the closed reply fails the send
                     // below, which cancels an open body.
@@ -449,12 +460,17 @@ impl Command {
                 let (response, open) = match head {
                     Ok(head) => head,
                     Err(error) => {
+                        settle(observation, &reply, Some(&error));
                         let _ = reply.send(Err(error));
                         return;
                     }
                 };
+                if let Some(observation) = &mut observation {
+                    observation.head(response.status());
+                }
                 let open = match open {
                     None => {
+                        settle(observation, &reply, None);
                         let _ = reply.send(Ok(response));
                         return;
                     }
@@ -462,9 +478,13 @@ impl Command {
                     Some(Opened::Connection(open)) => {
                         // A caller that left drops the response and with it
                         // Rust's end, which closes the connection at once.
-                        let _ = reply.send(Ok(response));
-                        app.hold_connection(open, shutdown_requested(stopping))
+                        let left = reply.send(Ok(response)).is_err();
+                        let held = app
+                            .hold_connection(open, shutdown_requested(stopping))
                             .await;
+                        if !left {
+                            finish(observation, held.as_ref().err());
+                        }
                         return;
                     }
                 };
@@ -476,6 +496,7 @@ impl Command {
                     Ok(prefix) => prefix,
                     Err(error) => {
                         app.cancel_response_body(open).await;
+                        settle(observation, &reply, Some(&error));
                         let _ = reply.send(Err(error));
                         return;
                     }
@@ -485,10 +506,58 @@ impl Command {
                     app.cancel_response_body(open).await;
                     return;
                 }
-                stream_response_body(app, open, sender, finish.then_some(disconnect)).await;
+                stream_response_body(
+                    app,
+                    open,
+                    sender,
+                    finish_cancelled.then_some(disconnect),
+                    observation,
+                )
+                .await;
             }
         }
     }
+}
+
+/// Report how an invocation ended, if it is observed: completed without a
+/// `failure`.
+pub(super) fn finish(observation: Option<Observation>, failure: Option<&Error>) {
+    if let Some(observation) = observation {
+        observation.finish(failure);
+    }
+}
+
+/// As [`finish`], before `reply` is sent. A caller that left cancelled the
+/// invocation, whichever way it ended.
+fn settle<R>(
+    observation: Option<Observation>,
+    reply: &oneshot::Sender<R>,
+    failure: Option<&Error>,
+) {
+    // Otherwise the dropped observation reports `Cancelled`.
+    if !reply.is_closed() {
+        finish(observation, failure);
+    }
+}
+
+/// Run the background work of the command that ended, and report it if there
+/// was any that ran or rejected.
+async fn finish_background(app: &mut App, background: Option<BackgroundObservation>) {
+    let ran = app.has_background();
+    // Started now, so that a panic while the work runs is reported.
+    let (mut running, mut settled) = (None, background);
+    if ran {
+        running = settled.take().map(BackgroundObservation::start);
+    }
+    let result = app.finish_background().await;
+    let rejection = app.take_background_failure();
+    let failure = result.err().or(rejection);
+    // Tasks that rejected before the result or body ended leave nothing to
+    // run, but still report.
+    if failure.is_some() {
+        running = running.or_else(|| settled.map(BackgroundObservation::start));
+    }
+    finish(running, failure.as_ref());
 }
 
 /// Completes once shutdown is requested.
@@ -503,13 +572,17 @@ async fn complete<T>(
     mut reply: oneshot::Sender<Result<T>>,
     execution: impl Future<Output = Result<T>>,
     finish: bool,
+    observation: Option<Observation>,
 ) {
     if finish {
-        let _ = reply.send(execution.await);
+        let result = execution.await;
+        settle(observation, &reply, result.as_ref().err());
+        let _ = reply.send(result);
         return;
     }
     tokio::select! {
         result = execution => {
+            settle(observation, &reply, result.as_ref().err());
             let _ = reply.send(result);
         }
         () = reply.closed() => {}

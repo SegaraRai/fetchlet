@@ -389,6 +389,28 @@ globalThis.fetchletExports = {
             fetchlet.waitUntil(delay(5).then(finish));
             registered += 2;
             break;
+          case "/background-only-rejected":
+            fetchlet.waitUntil(Promise.reject(new Error("early")));
+            registered += 1;
+            await delay(5);
+            break;
+          case "/background-hostile":
+            fetchlet.waitUntil(
+              Promise.reject({
+                get message() {
+                  throw new Error("unreadable");
+                },
+                toString() {
+                  throw new Error("unreadable");
+                },
+              }),
+            );
+            registered += 1;
+            break;
+          case "/background-large-rejection":
+            fetchlet.waitUntil(Promise.reject(new Error("x".repeat(8192))));
+            registered += 1;
+            break;
           case "/background-many":
             for (let index = 0; index < Number(parameters.count); index += 1) {
               fetchlet.waitUntil(delay(5).then(finish));

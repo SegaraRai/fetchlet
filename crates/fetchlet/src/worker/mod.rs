@@ -1,6 +1,8 @@
 mod handle;
 mod held;
 mod lifecycle;
+mod observation;
+mod observer;
 mod options;
 mod protocol;
 mod queue_wait;
@@ -15,5 +17,6 @@ mod streaming;
 
 pub use handle::AppHandle;
 pub use held::HeldConnection;
+pub use observer::{InvocationObserver, InvocationOutcome, InvocationReport, InvocationTarget};
 pub use options::{CancelledCalls, Instances, WorkerOptions};
 pub use state::PoolState;

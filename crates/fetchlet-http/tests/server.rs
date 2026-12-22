@@ -1,8 +1,8 @@
 //! `Server`: one artifact behind Rust routes, over a real socket.
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 
 use axum::Router;
 use axum::routing::get;
@@ -71,6 +71,7 @@ async fn routes_assets_and_the_application_share_one_listener() {
     let build = directory();
     write_build(&build, "quickjs");
     let made = Arc::new(AtomicUsize::new(0));
+    let statuses = Arc::new(Mutex::new(Vec::new()));
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let (stop, stopped) = oneshot::channel::<()>();
@@ -83,7 +84,11 @@ async fn routes_assets_and_the_application_share_one_listener() {
             }
         })
         .routes(|_| Router::new().route("/api/rust", get(|| async { "from Rust" })))
-        .public_origin("https://app.example");
+        .public_origin("https://app.example")
+        .observer({
+            let statuses = statuses.clone();
+            move |report| statuses.lock().unwrap().push(report.status())
+        });
     let serving = tokio::spawn(server.serve_with_shutdown(listener, async {
         let _ = stopped.await;
     }));
@@ -103,6 +108,11 @@ async fn routes_assets_and_the_application_share_one_listener() {
         "{page}"
     );
     assert_eq!(made.load(Ordering::Relaxed), 1);
+    // The observer sees what the application answered, not Rust or assets.
+    assert_eq!(
+        *statuses.lock().unwrap(),
+        [Some(axum::http::StatusCode::OK)]
+    );
 
     stop.send(()).unwrap();
     serving.await.unwrap().unwrap();

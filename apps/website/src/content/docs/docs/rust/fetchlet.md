@@ -132,6 +132,49 @@ it runs. `fetchlet-http` answers such requests with `503 Service Unavailable`,
 and `PoolState::queue_timeouts` counts them. Callers need a Tokio runtime with
 time enabled.
 
+### Observing calls
+
+`WorkerOptions::observer` receives one `InvocationReport` when each call or
+request ends, for metrics, logs and traces. fetchlet depends on no metrics
+library: record the report in the one you use.
+
+```rust
+use fetchlet::{InvocationOutcome, InvocationTarget};
+
+let options = options.observer(|report| {
+    let name = match report.target() {
+        InvocationTarget::Call { export } => export.to_owned(),
+        InvocationTarget::Fetch { method, uri } => format!("{method} {}", uri.path()),
+        InvocationTarget::Background(_) => "background".to_owned(),
+        _ => return,
+    };
+    let failed = matches!(report.outcome(), InvocationOutcome::Failed(_));
+    record(&name, report.queued(), report.total(), failed);
+});
+```
+
+- **Exactly once:** a call reports whichever way it ends: `Completed`,
+  `Failed(&Error)`, or `Cancelled` when its caller goes away. A call that is
+  refused or times out in the queue reports too.
+- **Timing:** `started_at()` is when the caller made the call. From there,
+  `queued()` runs until an instance takes it, `head()` until the head of a Fetch
+  response, and `total()` until the end of the result, response body or held
+  connection.
+- **Response status:** a response with an error status is `Completed`; read
+  `status()`.
+- **Background work:** what `waitUntil` leaves to run after the result reports
+  separately as `InvocationTarget::Background`, which holds the call it belongs
+  to. It is `Failed` with the error of the first task that rejects, even one
+  that rejects before the result.
+- **Context:** `context()` is the trusted `Context` of the call, such as a
+  request ID or trace parent. The URI of `Fetch` includes its query, which may
+  hold secrets.
+
+The callback runs on the thread that runs the JavaScript, before the caller has
+the result, or on the caller's thread for a call no instance took. Hand reports
+on to another task or channel rather than block. Calls on an `App` you own are
+not reported.
+
 ### Errors from JavaScript
 
 `Error::JavaScript` holds a `JsError` with the exception's `name`, `message`,

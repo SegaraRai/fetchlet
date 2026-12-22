@@ -1,6 +1,8 @@
 use std::num::NonZeroUsize;
 use std::time::Duration;
 
+use super::{InvocationObserver, InvocationReport};
+
 /// Configuration of the threads that own a shared application.
 #[derive(Debug, Clone)]
 pub struct WorkerOptions {
@@ -28,6 +30,9 @@ pub struct WorkerOptions {
     pub cancelled_calls: CancelledCalls,
     /// How many instances serve the queue. One by default.
     pub instances: Instances,
+    /// Receives a report of each call and request when it ends. None, the
+    /// default, observes and measures nothing.
+    pub observer: Option<InvocationObserver>,
 }
 
 /// The instances of an [`AppHandle`](crate::AppHandle), each on its own
@@ -110,6 +115,17 @@ impl WorkerOptions {
             response_body_queue: NonZeroUsize::MIN,
             cancelled_calls: CancelledCalls::Retire,
             instances: Instances::default(),
+            observer: None,
         }
+    }
+
+    /// Set [`observer`](Self#structfield.observer) to `callback`; see
+    /// [`InvocationObserver`] for when and where it runs.
+    pub fn observer(
+        mut self,
+        callback: impl Fn(&InvocationReport<'_>) + Send + Sync + 'static,
+    ) -> Self {
+        self.observer = Some(InvocationObserver::new(callback));
+        self
     }
 }

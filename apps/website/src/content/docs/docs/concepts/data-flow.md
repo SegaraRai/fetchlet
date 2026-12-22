@@ -146,7 +146,8 @@ response.
   counted from the end of the result or body. Work that misses the deadline
   retires the instance and reports `DeadlineExceeded`. An `AppHandle` worker
   finishes background work before its next command.
-- Rejections are absorbed; they do not change the response.
+- Rejections do not change the response. `WorkerOptions::observer` receives the
+  first one of each invocation ([Observing calls](/docs/rust/fetchlet#observing-calls)).
 
 Without background work, remaining timers are discarded when the call ends.
 

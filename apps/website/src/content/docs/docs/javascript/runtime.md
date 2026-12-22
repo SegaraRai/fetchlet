@@ -17,7 +17,8 @@ your server-side JavaScript.
   `process.env`.
 - `waitUntil(promise)` registers background work that can continue after a
   response is sent, within Rust's `background_timeout` and `background_tasks`
-  limits.
+  limits. A rejection does not change the response; Rust can
+  [observe it](/docs/rust/fetchlet#observing-calls).
 - `createFetchHandler(fn)` from `fetchlet/runtime/adapter` wraps a standard
   `(request, context) => Response` handler for custom adapters:
 

@@ -614,13 +614,13 @@ fn background_work_is_counted_per_invocation_within_its_budget() {
     bridge.register_background().unwrap();
     bridge.register_background().unwrap();
     // The budget counts registrations, settled or not.
-    bridge.settle_background().unwrap();
+    bridge.settle_background("null").unwrap();
     assert!(matches!(
         bridge.register_background(),
         Err(Error::LimitExceeded(LimitKind::BackgroundTasks))
     ));
     assert!(scope.has_background());
-    bridge.settle_background().unwrap();
+    bridge.settle_background("null").unwrap();
     assert!(!scope.has_background());
     drop(scope);
 

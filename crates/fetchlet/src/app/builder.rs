@@ -135,6 +135,7 @@ impl AppBuilder {
             handler: self.handler,
             reusable: true,
             background: None,
+            background_failure: None,
         })
     }
 }

@@ -11,7 +11,7 @@ use bytes::Bytes;
 
 use fetchlet::{
     App, AppHandle, Backend, Body, ChannelEnd, ChannelEvent, CloseFrame, Error, Instances,
-    LimitKind, Limits, Message, Module, ServerWebSocket, WorkerOptions,
+    InvocationOutcome, LimitKind, Limits, Message, Module, ServerWebSocket, WorkerOptions,
 };
 
 const SOURCE: &str = include_str!("fixtures/websocket.js");
@@ -160,6 +160,34 @@ async fn other_instances_serve_requests_while_a_connection_is_held() -> anyhow::
         end.close(CloseFrame::new(CloseFrame::NORMAL, "done"));
         assert_eq!(next(&mut end).await, close(CloseFrame::NORMAL, "done"));
         place_returns(&handle).await;
+        handle.shutdown().await?;
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_held_connection_reports_when_it_closes() -> anyhow::Result<()> {
+    for backend in backends() {
+        let (sender, mut reports) = tokio::sync::mpsc::unbounded_channel();
+        let mut options = WorkerOptions::new(count(8)).observer(move |report| {
+            let completed = matches!(report.outcome(), InvocationOutcome::Completed);
+            let _ = sender.send((completed, report.status(), report.total()));
+        });
+        options.instances = instances(2, 1);
+        let handle = App::builder(backend)
+            .module(Module::new(SOURCE))
+            .spawn(options)
+            .await?;
+        let mut end = connect(&handle, "/echo").await?;
+        let held = Duration::from_millis(50);
+        tokio::time::sleep(held).await;
+        assert!(reports.try_recv().is_err(), "the connection is open");
+        end.close(CloseFrame::new(CloseFrame::NORMAL, "done"));
+        next(&mut end).await;
+        let (completed, status, total) = within("the report", reports.recv()).await.unwrap();
+        assert!(completed);
+        assert_eq!(status, Some(http::StatusCode::SWITCHING_PROTOCOLS));
+        assert!(total >= held);
         handle.shutdown().await?;
     }
     Ok(())

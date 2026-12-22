@@ -69,6 +69,7 @@ Server::new("build")
 | `queue_capacity(n)`     | 8; overrides only the queue size                                                                                      |
 | `queue_timeout(d)`      | Unbounded; past it, a request still waiting for an instance receives `503`                                            |
 | `instances(i)`          | 1 instance; set higher with `Instances` for concurrent SSR                                                            |
+| `observer(callback)`    | None; receives a [report of each request](/docs/rust/fetchlet#observing-calls) to the application when it ends        |
 | `isolation(isolation)`  | In-process. With the `process` feature, `Isolation::Process` runs each instance in a child process                    |
 
 ### Default stack, heap, and concurrency settings

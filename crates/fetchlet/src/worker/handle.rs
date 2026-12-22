@@ -6,10 +6,11 @@ use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
 use tokio::sync::{Semaphore, mpsc, oneshot, watch};
 
-use super::HeldConnection;
 use super::lifecycle::{WorkerStatus, wait_for_shutdown};
+use super::observation::WaitingObservation;
 use super::protocol::{Command, Queued};
 use super::queue_wait::QueueWait;
+use super::{HeldConnection, InvocationObserver};
 use crate::reentry::is_polling;
 use crate::{Call, CallOutput, Error, Limits, Request, Response, Result};
 
@@ -26,6 +27,8 @@ struct Shared {
     queue_timeout: Option<Duration>,
     /// Commands withdrawn because it passed.
     queue_timeouts: AtomicU64,
+    /// `WorkerOptions::observer`.
+    observer: Option<InvocationObserver>,
     shutdown: Arc<watch::Sender<bool>>,
     status: watch::Receiver<WorkerStatus>,
     limits: Limits,
@@ -65,6 +68,7 @@ impl AppHandle {
         let (report, status) = watch::channel(WorkerStatus::Running);
         let key = new_key();
         let queue_timeout = options.queue_timeout;
+        let observer = options.observer.clone();
         let max_held = options.instances.max_held_connections;
         let held = Arc::new(Semaphore::new(max_held));
         let builder = builder.keyed(key);
@@ -83,6 +87,7 @@ impl AppHandle {
                 sender,
                 queue_timeout,
                 queue_timeouts: AtomicU64::new(0),
+                observer,
                 shutdown,
                 status,
                 limits,
@@ -203,11 +208,32 @@ impl AppHandle {
         self.run(command, receive).await
     }
 
-    /// Queue `command` and wait for its reply, unless no instance takes it
-    /// within the queue timeout.
+    /// Run `command` and report it if no worker takes it; one that does
+    /// reports it itself.
     async fn run<T>(&self, command: Command, reply: oneshot::Receiver<Result<T>>) -> Result<T> {
-        let (mut wait, ticket) = QueueWait::new(self.shared.queue_timeout);
-        let queued = Queued { command, ticket };
+        let (waiting, observation) =
+            WaitingObservation::new(&command, self.shared.observer.as_ref());
+        let (wait, ticket) = QueueWait::new(self.shared.queue_timeout);
+        let queued = Queued {
+            command,
+            ticket,
+            observation,
+        };
+        let result = self.reply_to(queued, wait, reply).await;
+        if let Err(error) = &result {
+            waiting.failed(error);
+        }
+        result
+    }
+
+    /// Queue `queued` and wait for its reply, unless no instance takes it
+    /// within the queue timeout.
+    async fn reply_to<T>(
+        &self,
+        queued: Queued,
+        mut wait: QueueWait,
+        reply: oneshot::Receiver<Result<T>>,
+    ) -> Result<T> {
         tokio::select! {
             biased;
             accepted = self.enqueue(queued) => accepted?,

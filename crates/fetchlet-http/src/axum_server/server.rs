@@ -9,7 +9,8 @@ use axum::Router;
 use tokio::net::TcpListener;
 
 use fetchlet::{
-    App, AppHandle, Backend, CancelledCalls, HostServices, Instances, Limits, Module, WorkerOptions,
+    App, AppHandle, Backend, CancelledCalls, HostServices, Instances, InvocationObserver,
+    InvocationReport, Limits, Module, WorkerOptions,
 };
 
 use super::{AxumService, artifact_router};
@@ -115,6 +116,7 @@ pub struct Server {
     queue_capacity: Option<NonZeroUsize>,
     queue_timeout: Option<Duration>,
     instances: Option<Instances>,
+    observer: Option<InvocationObserver>,
     public_origin: Option<String>,
     rendering: Arc<RenderingFn>,
     #[cfg(feature = "process")]
@@ -164,6 +166,7 @@ impl Server {
             queue_capacity: None,
             queue_timeout: None,
             instances: None,
+            observer: None,
             public_origin: None,
             rendering: Arc::new(|service| service),
             #[cfg(feature = "process")]
@@ -239,6 +242,17 @@ impl Server {
     /// default.
     pub fn queue_timeout(mut self, timeout: Duration) -> Self {
         self.queue_timeout = Some(timeout);
+        self
+    }
+
+    /// Receive a report of each request to the application when it ends,
+    /// keeping the rest of the worker options; see [`InvocationObserver`].
+    /// Requests that Rust routes or assets answer are not reported.
+    pub fn observer(
+        mut self,
+        callback: impl Fn(&InvocationReport<'_>) + Send + Sync + 'static,
+    ) -> Self {
+        self.observer = Some(InvocationObserver::new(callback));
         self
     }
 
@@ -355,6 +369,7 @@ impl Server {
             queue_capacity: self.queue_capacity,
             queue_timeout: self.queue_timeout,
             instances: self.instances,
+            observer: self.observer,
             origin,
             rendering: self.rendering,
             #[cfg(feature = "process")]
@@ -515,6 +530,7 @@ struct Settings {
     queue_capacity: Option<NonZeroUsize>,
     queue_timeout: Option<Duration>,
     instances: Option<Instances>,
+    observer: Option<InvocationObserver>,
     origin: String,
     rendering: Arc<RenderingFn>,
     #[cfg(feature = "process")]
@@ -551,6 +567,9 @@ impl Settings {
         }
         if let Some(instances) = self.instances {
             worker.instances = instances;
+        }
+        if let Some(observer) = &self.observer {
+            worker.observer = Some(observer.clone());
         }
         if let Some(cancelled_calls) = cancelled_calls {
             worker.cancelled_calls = cancelled_calls;

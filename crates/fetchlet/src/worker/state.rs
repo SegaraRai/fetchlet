@@ -7,7 +7,8 @@ use std::time::Duration;
 ///
 /// The instance counts and the queue are taken at one moment; the totals
 /// count from the spawn. fetchlet exports no metrics itself: read the state
-/// as often as a metrics system scrapes and record it there.
+/// as often as a metrics system scrapes and record it there. For each call,
+/// see [`InvocationObserver`](crate::InvocationObserver).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub struct PoolState {

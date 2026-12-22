@@ -50,7 +50,10 @@ pub use http;
 pub use js_error::JsError;
 pub use limit_kind::LimitKind;
 pub use requirements::Requirements;
-pub use worker::{AppHandle, CancelledCalls, HeldConnection, Instances, PoolState, WorkerOptions};
+pub use worker::{
+    AppHandle, CancelledCalls, HeldConnection, Instances, InvocationObserver, InvocationOutcome,
+    InvocationReport, InvocationTarget, PoolState, WorkerOptions,
+};
 
 #[cfg(all(feature = "fuzzing", fetchlet_process))]
 #[doc(hidden)]

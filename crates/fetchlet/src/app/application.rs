@@ -11,8 +11,8 @@ use crate::backend::Engine;
 use crate::bridge::{Disconnect, HostBridge, InvocationScope};
 use crate::config::check_limit;
 use crate::execution::{
-    BACKGROUND_SETTLE, deadline_after, execution_error, fetch_invocation, placed_invocation,
-    with_deadline,
+    BACKGROUND_SETTLE, deadline_after, described, execution_error, fetch_invocation,
+    placed_invocation, with_deadline,
 };
 use crate::host::GuestEnd;
 use crate::placed::{ByteLayout, Placed};
@@ -53,6 +53,9 @@ pub struct App {
     pub(super) reusable: bool,
     /// An ended invocation whose `fetchlet.waitUntil` work has not settled.
     pub(super) background: Option<PendingBackground>,
+    /// The rejection of the last ended invocation's background work, for the
+    /// worker to report.
+    pub(super) background_failure: Option<Error>,
 }
 
 /// The open scope of background work and its deadline.
@@ -110,8 +113,15 @@ impl App {
         if background.scope.has_pending() || background.scope.has_background() {
             self.reusable = false;
         }
+        self.background_failure = rejection(&background.scope);
         drop(background.scope);
         result.map(drop)
+    }
+
+    /// Why the first background task that rejected did, once the invocation
+    /// and its background work ended.
+    pub(crate) fn take_background_failure(&mut self) -> Option<Error> {
+        self.background_failure.take()
     }
 
     pub async fn call_json(&mut self, export: &str, args: &[Value]) -> Result<Value> {
@@ -413,6 +423,8 @@ impl App {
         if scope.has_pending() {
             self.reusable = false;
         }
+        // Tasks may settle before the result or body ends.
+        self.background_failure = rejection(&scope);
         drop(scope);
     }
 
@@ -423,6 +435,12 @@ impl App {
             LimitKind::ResponseBodyBytes,
         )
     }
+}
+
+fn rejection(scope: &InvocationScope) -> Option<Error> {
+    scope
+        .take_background_failure()
+        .map(|failure| described(&failure))
 }
 
 /// A WebSocket opening handshake request (RFC 6455 §4.2.1): a GET that asks

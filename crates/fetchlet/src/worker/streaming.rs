@@ -1,5 +1,7 @@
 use std::time::Instant;
 
+use super::observation::Observation;
+use super::runtime::finish;
 use crate::app::OpenResponseBody;
 use crate::bridge::Disconnect;
 use crate::fetch::BodySender;
@@ -10,16 +12,20 @@ use crate::{App, Error};
 /// Production follows demand: the next chunk is pulled only after the channel
 /// has room. Dropping the Rust body between pulls cancels the JavaScript
 /// stream and keeps the instance; dropping it during a pull abandons that
-/// evaluation and retires the instance, unless `finish` is given: then the
+/// evaluation and retires the instance, unless `disconnect` is given: then the
 /// pull returns first, after the request's signal is aborted through it
 /// ([`CancelledCalls::Finish`](crate::CancelledCalls::Finish)). The
 /// invocation deadline covers the whole body, including time spent waiting
 /// for the consumer.
+///
+/// `observation` ends with the body; a consumer that leaves drops it, which
+/// reports the invocation as cancelled.
 pub(super) async fn stream_response_body(
     app: &mut App,
     mut open: OpenResponseBody,
     sender: BodySender,
-    finish: Option<Disconnect>,
+    disconnect: Option<Disconnect>,
+    observation: Option<Observation>,
 ) {
     loop {
         let permit = tokio::select! {
@@ -32,6 +38,7 @@ pub(super) async fn stream_response_body(
             // after the chunks queued before it, or InvocationClosed if the
             // worker stops first.
             app.cancel_response_body(open).await;
+            finish(observation, Some(&Error::DeadlineExceeded));
             let sender = sender.clone();
             tokio::spawn(async move {
                 if let Ok(permit) = sender.reserve().await {
@@ -44,7 +51,7 @@ pub(super) async fn stream_response_body(
             app.cancel_response_body(open).await;
             return;
         };
-        let pulled = if let Some(disconnect) = &finish {
+        let pulled = if let Some(disconnect) = &disconnect {
             // A consumer that leaves meanwhile aborts the request's signal and
             // fails the next reservation, which cancels the stream.
             let pull = app.pull_response_body(open);
@@ -64,16 +71,18 @@ pub(super) async fn stream_response_body(
         };
         match pulled {
             Err(error) => {
+                finish(observation, Some(&error));
                 permit.send(Err(error));
                 return;
             }
             Ok(pulled) => {
-                let last = pulled.next.is_none();
-                permit.send(Ok((pulled.chunk, last)));
-                match pulled.next {
-                    Some(next) => open = next,
-                    None => return,
-                }
+                let Some(next) = pulled.next else {
+                    finish(observation, None);
+                    permit.send(Ok((pulled.chunk, true)));
+                    return;
+                };
+                permit.send(Ok((pulled.chunk, false)));
+                open = next;
             }
         }
     }

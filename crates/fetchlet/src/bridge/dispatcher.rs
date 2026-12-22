@@ -67,6 +67,8 @@ struct InvocationState {
     /// `fetchlet.waitUntil` registrations, and those not yet settled.
     background_registered: usize,
     background_pending: usize,
+    /// The description of the first background task's rejection.
+    background_failure: Option<String>,
     /// Trusted values attached to each host fetch of this invocation.
     context: Option<Context>,
     /// Set when the client of this Fetch invocation went away; JavaScript
@@ -414,6 +416,7 @@ impl HostBridge {
             uploads: Uploads::default(),
             background_registered: 0,
             background_pending: 0,
+            background_failure: None,
             context,
             disconnect: None,
             #[cfg(fetchlet_web)]
@@ -533,7 +536,7 @@ impl HostBridge {
 
         match operation {
             "background.register" => self.register_background(),
-            "background.settle" => self.settle_background(),
+            "background.settle" => self.settle_background(input),
             "bindings" => Ok(self.bindings()),
             "body.cancel" => self.cancel_body(input),
             "body.read" => self.read_body(input, None),
@@ -1189,10 +1192,17 @@ impl HostBridge {
         Ok(Value::Null)
     }
 
-    pub(super) fn settle_background(&self) -> Result<Value> {
+    /// `input` is null for a task that fulfilled, or the description of its
+    /// rejection.
+    pub(super) fn settle_background(&self, input: &str) -> Result<Value> {
+        let failure: Option<String> = serde_json::from_str(input)
+            .map_err(|_| Error::InvalidRequest("invalid background settlement".into()))?;
         let mut state = self.lock_state()?;
         let invocation = state.invocation.as_mut().ok_or(Error::InvocationClosed)?;
         invocation.background_pending = invocation.background_pending.saturating_sub(1);
+        if let Some(failure) = failure {
+            invocation.background_failure.get_or_insert(failure);
+        }
         Ok(Value::Null)
     }
 
@@ -1255,6 +1265,21 @@ impl InvocationScope {
         state.invocation.as_ref().is_some_and(|invocation| {
             invocation.generation == self.generation && invocation.background_pending > 0
         })
+    }
+
+    /// The description of the first background task's rejection, if any.
+    #[cfg_attr(
+        not(any(feature = "boa", feature = "quickjs", feature = "v8")),
+        allow(dead_code)
+    )]
+    pub fn take_background_failure(&self) -> Option<String> {
+        let mut state = self.bridge.lock_state().ok()?;
+        state
+            .invocation
+            .as_mut()
+            .filter(|invocation| invocation.generation == self.generation)?
+            .background_failure
+            .take()
     }
 
     pub fn has_pending(&self) -> bool {

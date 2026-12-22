@@ -90,6 +90,10 @@ impl Call {
         }
     }
 
+    pub(crate) fn trusted_context(&self) -> Option<&Context> {
+        self.context.as_ref()
+    }
+
     /// Add a JSON argument.
     pub fn json(mut self, value: Value) -> Self {
         self.arguments.push(value);
