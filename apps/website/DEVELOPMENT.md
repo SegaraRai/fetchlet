@@ -108,9 +108,9 @@ them after the client router swaps the page. The Content Security Policy in
 `astro.config.ts` allows inline scripts only by the hashes that
 `tools/site-html` adds after the build.
 
-`public/brand/` holds copies of the logos in `docs/assets/`. Instrument Sans and
-JetBrains Mono are bundled for local delivery, with their licenses under
-`public/fonts/`.
+`public/brand/` holds the logos the site serves; the root README uses those in
+`assets/brand/`. Instrument Sans and JetBrains Mono are bundled for local delivery,
+with their licenses under `public/fonts/`.
 
 ## Deployment
 

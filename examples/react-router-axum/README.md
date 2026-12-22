@@ -77,7 +77,7 @@ worker thread by default, which fits React's recursion depth. With QuickJS's def
 debug builds made React retry rendering after a stack overflow, leaving a
 `<link` fragment in the head (2 MiB is enough; release builds do not hit it
 at 1 MiB). The worker thread's stack must be larger than QuickJS's limit.
-The [preset](https://fetchlet.roundtrip.dev/docs/frameworks/react-router#rendering-and-the-quickjs-stack)
+The [preset](https://fetchlet.roundtrip.dev/docs/frameworks/react-router#streaming-and-stack-size)
 has the details.
 
 ## Checks

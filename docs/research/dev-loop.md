@@ -35,11 +35,11 @@ drain. The page reloads through a small script injected in development.
 - No server-side HMR; each change costs a server build and a new instance.
 
 Option A is implemented. `fetchlet/build` writes `fetchlet.json` last
-through a rename; `DevReload` in fetchlet-http (feature `dev`) polls its
+through a rename; `DevReload` in fetchlet-http (feature `dev-reload`) polls its
 modification time, builds a new generation of the caller's services and
 links HTML responses to a long-poll reload script it serves under
 `/__fetchlet/`
-([fetchlet-http](../../crates/fetchlet-http/README.md#reloading-during-development)).
+([fetchlet-http](https://fetchlet.roundtrip.dev/docs/rust/fetchlet-http#reloading-during-development)).
 Every axum example has a `dev` task. The `fetchlet dev` command
 ([dev](https://fetchlet.roundtrip.dev/docs/javascript/dev)) watches the example's source
 directories and framework configuration, which it infers from the example's
@@ -428,8 +428,7 @@ runtime; six runs in a row passed.
 The framework's own dev server runs the server code in Node; the Rust
 program only serves its routes and services, and the fetchlet runtime in
 Node forwards in-process fetch and service calls to it over HTTP or napi.
-This is the direction [open work](../TODO.md) currently describes for
-vanilla development serving.
+It is not pursued ([direction](#direction)).
 
 - Every framework's dev server works unchanged, with full HMR.
 - The engine and the authority boundary differ from production: Node code
@@ -467,11 +466,10 @@ the other frameworks' dev servers are unverified on a fetchlet environment.
 
 1. Option A as the baseline for every framework. It is cheap, matches
    release builds exactly, and remains the fallback where option B cannot
-   apply. Extending it to each example is in [open work](../TODO.md#development-reload-per-framework).
+   apply.
 2. Option B as fetchlet's own development server, starting with vanilla
    `fetchlet/vite`, where fetchlet writes the entry, then TanStack Start,
-   SolidStart and React Router. That replaces the Node module runner plan in
-   the vanilla item of [open work](../TODO.md).
+   SolidStart and React Router.
 3. Option C not pursued; frameworks that require a runnable environment use
    option A.
 

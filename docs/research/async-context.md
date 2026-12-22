@@ -70,8 +70,8 @@ engine.
 returns the current mapping and `set(mapping)` replaces it. The engine
 installs the slot before the bundle runs. The module does not install a
 global `AsyncContext`: none of the runtimes fetchlet aligns with exposes
-one, and the proposal may still change. `fetchlet/build/propagated-async-hooks`,
-the `node:async_hooks` replacement, imports it, and the profile's timers,
+one, and the proposal may still change. `@fetchlet/node/async-hooks`, the
+`node:async_hooks` replacement, imports it, and the profile's timers,
 `MessageChannel` and rejection events run their callbacks in its
 snapshots.
 
@@ -187,7 +187,7 @@ then.
   the slot through Node's `AsyncLocalStorage`.
 - `packages/web/tests/async-context.test.ts` tests `Variable`, `Snapshot`
   and the task sources over a slot backed by Node's `AsyncContextFrame`.
-- `packages/fetchlet/tests/build/propagated-async-hooks.test.ts` runs each
+- `packages/node/tests/async-hooks.test.ts` runs each
   `AsyncLocalStorage` and `AsyncResource` scenario with fetchlet's classes
   and with Node's, and requires the same result.
 
