@@ -146,6 +146,8 @@ jobs:
         if: failure()
         with:
           name: logs-examples-${{ matrix.os }}
+          # .cache is hidden, which the action skips by default.
+          include-hidden-files: true
           path: |
             .cache/*/server.log
             .cache/*/vite-dev/server.log
