@@ -14,6 +14,12 @@
   dir: crates/fetchlet
   intents:
     - initial-release
+"@fetchlet-crates/fetchlet@0.1.2":
+  dir: crates/fetchlet
+  intents:
+    - bright-pages-count
+    - curly-fishes-clean
+    - quiet-buffers-stay
 "@fetchlet/node@0.1.0":
   dir: packages/node
   intents:
@@ -38,3 +44,9 @@ fetchlet@0.1.1:
   dir: packages/fetchlet
   intents:
     - dry-foxes-drum
+fetchlet@0.1.2:
+  dir: packages/fetchlet
+  intents:
+    - happy-swans-cross
+    - patient-runners-leave
+    - short-wombats-doubt
