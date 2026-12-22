@@ -6,18 +6,17 @@ mod functions;
 mod handles;
 mod upload;
 
-#[cfg(feature = "fuzzing")]
-mod harness;
-
 #[cfg(fetchlet_engine)]
 mod guest_link;
 
-pub(crate) use dispatcher::HostBridge;
+#[cfg(feature = "fuzzing")]
+mod harness;
 
 #[cfg(fetchlet_process)]
 pub(crate) use clock::Clock;
 #[cfg(fetchlet_engine)]
 pub(crate) use dispatcher::Disconnect;
+pub(crate) use dispatcher::HostBridge;
 #[cfg(fetchlet_web)]
 pub(crate) use dispatcher::InvocationScope;
 #[cfg(fetchlet_process)]

@@ -69,6 +69,7 @@ pub use bridge::{
 pub use app::{App, AppBuilder, Module};
 #[cfg(fetchlet_engine)]
 pub use backend::Backend;
+
 #[cfg(feature = "boa")]
 pub use backend::BoaOptions;
 #[cfg(feature = "quickjs")]

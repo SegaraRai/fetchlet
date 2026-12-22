@@ -9,8 +9,6 @@ mod scheduler;
 #[cfg(fetchlet_engine)]
 mod script;
 
-#[cfg(fetchlet_engine)]
-pub(crate) use timeout::{deadline_after, sleep, with_deadline};
 pub(crate) use timeout::{sleep_until, with_timeout};
 
 #[cfg(any(feature = "quickjs", feature = "v8", fetchlet_process))]
@@ -31,6 +29,8 @@ pub(crate) use script::{
     SEAL_HOST, connection_invocation, fetch_invocation, observed, placed_invocation,
     response_body_operation,
 };
+#[cfg(fetchlet_engine)]
+pub(crate) use timeout::{deadline_after, sleep, with_deadline};
 
 #[cfg(test)]
 mod tests;
