@@ -13,15 +13,15 @@
     }
   },
   "environment": {
-    "node": "v26.13.1",
+    "node": "v26.15.1",
     "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
     "platform": "win32-x64",
     "engines": {
-      "quickjs": "rquickjs 0.14.0",
+      "quickjs": "rquickjs 0.15.0",
       "boa": "boa_engine 0.22.0",
-      "v8": "v8 150.4.0"
+      "v8": "v8 158.1.0"
     },
-    "profileSha256": "b510499ee82c28eca774c864180a520359d83912f6bed661f20a835c2c6c0ebe"
+    "profileSha256": "3fb5ccb7bd9628dcc5880110b2b832bd3c50fafc31b491d1faffce80f3b15c96"
   },
   "options": {
     "suite": "all",

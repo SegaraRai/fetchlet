@@ -127,6 +127,8 @@ async fn closing_server() -> anyhow::Result<u16> {
     Ok(port)
 }
 
+// The servers use the provider of the client under test.
+#[allow(deprecated)]
 fn provider() -> Arc<rustls::crypto::CryptoProvider> {
     Arc::new(rustls::crypto::ring::default_provider())
 }

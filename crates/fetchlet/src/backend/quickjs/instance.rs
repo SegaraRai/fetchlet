@@ -18,8 +18,8 @@ use crate::execution::{
 };
 
 pub struct QuickJs {
+    // Owns the runtime as well.
     context: Context,
-    runtime: Runtime,
     wake: WakeSignal,
     interrupt: Interrupt,
     poisoned: bool,
@@ -117,7 +117,6 @@ impl QuickJs {
 
         Ok(Self {
             context,
-            runtime,
             wake,
             interrupt,
             poisoned: false,
@@ -235,15 +234,16 @@ impl QuickJs {
             if context.eval::<(), _>(FLUSH_REJECTIONS).is_err() {
                 let _ = context.catch();
             }
+            // `drain_jobs` stops at a job that throws; the jobs after it still run.
+            while context.drain_jobs().is_err() {}
         });
-        while !matches!(self.runtime.execute_pending_job(), Ok(false)) {}
     }
 }
 
 /// Run pending jobs until `promise` settles, as `Promise::finish` does, but
-/// stop once `interrupt` expires. `Ctx::execute_pending_job` discards the
-/// exception of a job that threw, the interrupt's included, so without this
-/// check a chain of short jobs would keep running after the stop.
+/// stop once `interrupt` expires. `Ctx::drain_jobs` stops at a job that
+/// threw, the interrupt's included, so the expiry is checked after each
+/// throw; a job that threw for another reason does not stop the others.
 fn finish(promise: &Promise<'_>, interrupt: &Interrupt) -> rquickjs::Result<String> {
     loop {
         if let Some(result) = promise.result() {
@@ -252,8 +252,8 @@ fn finish(promise: &Promise<'_>, interrupt: &Interrupt) -> rquickjs::Result<Stri
         if interrupt.expired() {
             return Err(Error::Exception);
         }
-        if !promise.ctx().execute_pending_job() {
-            return Err(Error::WouldBlock);
+        if promise.ctx().drain_jobs().is_ok() {
+            return promise.result().unwrap_or(Err(Error::WouldBlock));
         }
     }
 }
@@ -270,11 +270,8 @@ fn evaluate_script(
     script: Script,
     source: &str,
 ) -> rquickjs::Result<()> {
-    let Some(cache) = cache else {
-        return ctx.eval::<(), _>(source);
-    };
     let raw = ctx.as_raw().as_ptr();
-    let function = match cache.get(ENGINE, script) {
+    let function = match cache.and_then(|cache| cache.get(ENGINE, script)) {
         // SAFETY: the bytes are what `JS_WriteObject` wrote for this script
         // in this process, with this QuickJS, so they are well formed.
         Some(code) => unsafe {
@@ -286,21 +283,10 @@ fn evaluate_script(
             )
         },
         None => {
-            let text = std::ffi::CString::new(source)?;
-            // SAFETY: `text` is a NUL-terminated copy of `source`, alive for
-            // the call.
-            let function = unsafe {
-                qjs::JS_Eval(
-                    raw,
-                    text.as_ptr(),
-                    source.len() as _,
-                    c"eval_script".as_ptr(),
-                    (qjs::JS_EVAL_TYPE_GLOBAL
-                        | qjs::JS_EVAL_FLAG_STRICT
-                        | qjs::JS_EVAL_FLAG_COMPILE_ONLY) as i32,
-                )
-            };
-            if !is_exception(function) {
+            let function = compile_script(raw, source);
+            if let Some(cache) = cache
+                && !is_exception(function)
+            {
                 keep_bytecode(ctx, cache, script, function);
             }
             function
@@ -317,6 +303,31 @@ fn evaluate_script(
     }
     drop(unsafe { JsValue::from_raw(ctx.clone(), result) });
     Ok(())
+}
+
+/// Compile `source` as a strict global script without running it.
+///
+/// QuickJS reads the source up to the length it is given, so a bundle may
+/// contain a raw NUL character, as some packages ship inside template
+/// literals; `Ctx::eval` refuses one because it copies the source into a C
+/// string.
+fn compile_script(raw: *mut qjs::JSContext, source: &str) -> qjs::JSValue {
+    // QuickJS also requires a NUL after the last byte it reads.
+    let mut text = Vec::with_capacity(source.len() + 1);
+    text.extend_from_slice(source.as_bytes());
+    text.push(0);
+    // SAFETY: `text` holds `source.len()` bytes and a terminating NUL, alive
+    // for the call.
+    unsafe {
+        qjs::JS_Eval(
+            raw,
+            text.as_ptr().cast(),
+            source.len() as _,
+            c"eval_script".as_ptr(),
+            (qjs::JS_EVAL_TYPE_GLOBAL | qjs::JS_EVAL_FLAG_STRICT | qjs::JS_EVAL_FLAG_COMPILE_ONLY)
+                as i32,
+        )
+    }
 }
 
 /// Write `function`'s bytecode into the cache. A failed write, such as one

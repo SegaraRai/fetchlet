@@ -1,12 +1,12 @@
 {
   "environment": {
-    "node": "v26.13.1",
+    "node": "v26.15.1",
     "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
     "platform": "win32-x64",
     "engines": {
-      "quickjs": "rquickjs 0.14.0",
+      "quickjs": "rquickjs 0.15.0",
       "boa": "boa_engine 0.22.0",
-      "v8": "v8 150.4.0"
+      "v8": "v8 158.1.0"
     }
   },
   "summary": {
@@ -68,7 +68,7 @@
   },
   "artifacts": {
     "quickjs": {
-      "bytes": 2716449,
+      "bytes": 2978163,
       "polyfills": [
         {
           "api": "Intl.getCanonicalLocales",
@@ -147,48 +147,48 @@
         }
       ],
       "formatjsModules": [
-        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-getcanonicallocales@3.4.0/node_modules/@formatjs/intl-getcanonicallocales/polyfill.js",
-        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+fast-memoize@3.1.7/node_modules/@formatjs/fast-memoize/index.js",
-        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-supportedvaluesof@3.1.0/node_modules/@formatjs/intl-supportedvaluesof/index.js",
-        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-getcanonicallocales@3.4.0/node_modules/@formatjs/intl-getcanonicallocales/index.js",
-        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-locale@5.5.0/node_modules/@formatjs/intl-locale/polyfill.js",
-        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-localematcher@0.10.1/node_modules/@formatjs/intl-localematcher/index.js",
-        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+bigdecimal@0.2.10/node_modules/@formatjs/bigdecimal/index.js",
-        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-pluralrules@7.1.0/node_modules/@formatjs/intl-pluralrules/polyfill.js",
-        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-pluralrules@7.1.0/node_modules/@formatjs/intl-pluralrules/locale-data/en.js",
-        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-pluralrules@7.1.0/node_modules/@formatjs/intl-pluralrules/locale-data/ja.js",
-        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-numberformat@10.1.0/node_modules/@formatjs/intl-numberformat/polyfill.js",
-        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-numberformat@10.1.0/node_modules/@formatjs/intl-numberformat/locale-data/en.js",
-        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-numberformat@10.1.0/node_modules/@formatjs/intl-numberformat/locale-data/ja.js",
-        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-datetimeformat@8.2.0/node_modules/@formatjs/intl-datetimeformat/polyfill.js",
-        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-datetimeformat@8.2.0/node_modules/@formatjs/intl-datetimeformat/locale-data/en.js",
-        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-datetimeformat@8.2.0/node_modules/@formatjs/intl-datetimeformat/locale-data/ja.js",
-        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-datetimeformat@8.2.0/node_modules/@formatjs/intl-datetimeformat/add-golden-tz.js",
-        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-listformat@9.1.0/node_modules/@formatjs/intl-listformat/polyfill.js",
-        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-listformat@9.1.0/node_modules/@formatjs/intl-listformat/locale-data/en.js",
-        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-listformat@9.1.0/node_modules/@formatjs/intl-listformat/locale-data/ja.js",
-        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-displaynames@8.0.3/node_modules/@formatjs/intl-displaynames/polyfill.js",
-        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-displaynames@8.0.3/node_modules/@formatjs/intl-displaynames/locale-data/en.js",
-        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-displaynames@8.0.3/node_modules/@formatjs/intl-displaynames/locale-data/ja.js",
-        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-relativetimeformat@13.0.3/node_modules/@formatjs/intl-relativetimeformat/polyfill.js",
-        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-relativetimeformat@13.0.3/node_modules/@formatjs/intl-relativetimeformat/locale-data/en.js",
-        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-relativetimeformat@13.0.3/node_modules/@formatjs/intl-relativetimeformat/locale-data/ja.js",
-        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-segmenter@12.3.2/node_modules/@formatjs/intl-segmenter/polyfill.js",
-        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-durationformat@0.13.0/node_modules/@formatjs/intl-durationformat/polyfill.js"
+        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-getcanonicallocales@4.0.2/node_modules/@formatjs/intl-getcanonicallocales/polyfill.js",
+        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-getcanonicallocales@4.0.2/node_modules/@formatjs/intl-getcanonicallocales/index.js",
+        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+fast-memoize@3.1.8/node_modules/@formatjs/fast-memoize/index.js",
+        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-supportedvaluesof@3.2.1/node_modules/@formatjs/intl-supportedvaluesof/index.js",
+        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-locale@5.6.1/node_modules/@formatjs/intl-locale/polyfill.js",
+        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-localematcher@0.10.4/node_modules/@formatjs/intl-localematcher/index.js",
+        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+bigdecimal@0.2.12/node_modules/@formatjs/bigdecimal/index.js",
+        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-pluralrules@8.0.0/node_modules/@formatjs/intl-pluralrules/polyfill.js",
+        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-pluralrules@8.0.0/node_modules/@formatjs/intl-pluralrules/locale-data/en.js",
+        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-pluralrules@8.0.0/node_modules/@formatjs/intl-pluralrules/locale-data/ja.js",
+        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-numberformat@11.0.0/node_modules/@formatjs/intl-numberformat/polyfill.js",
+        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-numberformat@11.0.0/node_modules/@formatjs/intl-numberformat/locale-data/en.js",
+        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-numberformat@11.0.0/node_modules/@formatjs/intl-numberformat/locale-data/ja.js",
+        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-datetimeformat@9.0.0/node_modules/@formatjs/intl-datetimeformat/polyfill.js",
+        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-datetimeformat@9.0.0/node_modules/@formatjs/intl-datetimeformat/locale-data/en.js",
+        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-datetimeformat@9.0.0/node_modules/@formatjs/intl-datetimeformat/locale-data/ja.js",
+        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-datetimeformat@9.0.0/node_modules/@formatjs/intl-datetimeformat/add-golden-tz.js",
+        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-listformat@9.1.4/node_modules/@formatjs/intl-listformat/polyfill.js",
+        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-listformat@9.1.4/node_modules/@formatjs/intl-listformat/locale-data/en.js",
+        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-listformat@9.1.4/node_modules/@formatjs/intl-listformat/locale-data/ja.js",
+        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-displaynames@8.0.7/node_modules/@formatjs/intl-displaynames/polyfill.js",
+        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-displaynames@8.0.7/node_modules/@formatjs/intl-displaynames/locale-data/en.js",
+        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-displaynames@8.0.7/node_modules/@formatjs/intl-displaynames/locale-data/ja.js",
+        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-relativetimeformat@13.0.7/node_modules/@formatjs/intl-relativetimeformat/polyfill.js",
+        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-relativetimeformat@13.0.7/node_modules/@formatjs/intl-relativetimeformat/locale-data/en.js",
+        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-relativetimeformat@13.0.7/node_modules/@formatjs/intl-relativetimeformat/locale-data/ja.js",
+        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-segmenter@12.3.7/node_modules/@formatjs/intl-segmenter/polyfill.js",
+        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-durationformat@0.13.3/node_modules/@formatjs/intl-durationformat/polyfill.js"
       ]
     },
     "v8": {
-      "bytes": 490239,
+      "bytes": 489931,
       "polyfills": [],
       "formatjsModules": []
     },
     "plain": {
-      "bytes": 490027,
+      "bytes": 489719,
       "polyfills": [],
       "formatjsModules": []
     },
     "plural": {
-      "bytes": 1142263,
+      "bytes": 1228936,
       "polyfills": [
         {
           "api": "Intl.getCanonicalLocales",
@@ -210,15 +210,15 @@
         }
       ],
       "formatjsModules": [
-        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-getcanonicallocales@3.4.0/node_modules/@formatjs/intl-getcanonicallocales/polyfill.js",
-        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+fast-memoize@3.1.7/node_modules/@formatjs/fast-memoize/index.js",
-        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-supportedvaluesof@3.1.0/node_modules/@formatjs/intl-supportedvaluesof/index.js",
-        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-getcanonicallocales@3.4.0/node_modules/@formatjs/intl-getcanonicallocales/index.js",
-        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-locale@5.5.0/node_modules/@formatjs/intl-locale/polyfill.js",
-        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-localematcher@0.10.1/node_modules/@formatjs/intl-localematcher/index.js",
-        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+bigdecimal@0.2.10/node_modules/@formatjs/bigdecimal/index.js",
-        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-pluralrules@7.1.0/node_modules/@formatjs/intl-pluralrules/polyfill.js",
-        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-pluralrules@7.1.0/node_modules/@formatjs/intl-pluralrules/locale-data/ja.js"
+        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-getcanonicallocales@4.0.2/node_modules/@formatjs/intl-getcanonicallocales/polyfill.js",
+        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-getcanonicallocales@4.0.2/node_modules/@formatjs/intl-getcanonicallocales/index.js",
+        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+fast-memoize@3.1.8/node_modules/@formatjs/fast-memoize/index.js",
+        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-supportedvaluesof@3.2.1/node_modules/@formatjs/intl-supportedvaluesof/index.js",
+        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-locale@5.6.1/node_modules/@formatjs/intl-locale/polyfill.js",
+        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-localematcher@0.10.4/node_modules/@formatjs/intl-localematcher/index.js",
+        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+bigdecimal@0.2.12/node_modules/@formatjs/bigdecimal/index.js",
+        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-pluralrules@8.0.0/node_modules/@formatjs/intl-pluralrules/polyfill.js",
+        "F:/Projects/fetchlet/node_modules/.pnpm/@formatjs+intl-pluralrules@8.0.0/node_modules/@formatjs/intl-pluralrules/locale-data/ja.js"
       ]
     }
   },

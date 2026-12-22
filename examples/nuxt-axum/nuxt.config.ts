@@ -11,6 +11,11 @@ export default defineNuxtConfig({
     enabled: false,
   },
   telemetry: false,
+  // Nuxt 4.7 inlines the page's styles; a stylesheet file lets the example check that
+  // fetchlet serves CSS assets.
+  features: {
+    inlineStyles: false,
+  },
   // NUXT_MESSAGE from the Rust host bindings overrides this value.
   runtimeConfig: {
     message: "",

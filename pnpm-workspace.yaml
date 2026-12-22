@@ -8,107 +8,119 @@ packages:
   - tools/*
 
 catalogs:
-  # The default catalog holds the exact version of each external dependency the
-  # workspace develops, tests and records results with. The lockfile pins the
-  # rest of the graph. Peer ranges in packages/fetchlet stay major ranges and are
-  # written there.
+  # The default catalog holds the semver range of each external dependency the
+  # workspace develops, tests and records results with; pnpm-lock.yaml pins the
+  # resolved versions. A narrower range carries the reason next to it. Peer
+  # ranges in packages/fetchlet stay major ranges and are written there.
   default:
-    "@astrojs/check": 0.9.12
-    "@astrojs/svelte": 9.1.6
-    "@builder.io/qwik": 1.20.4
-    "@builder.io/qwik-city": 1.20.4
-    "@cloudflare/nimbus-docs": 0.20.2
-    "@fontsource/instrument-sans": 5.3.0
-    "@hey-api/openapi-ts": 0.99.0
-    "@hono/vite-build": 1.11.1
-    "@iconify-json/lucide": 1.2.160
-    "@iconify-json/simple-icons": 1.2.104
-    "@react-router/dev": 8.5.2
-    "@solidjs/meta": 0.29.8
-    "@solidjs/router": 1.0.3
-    "@solidjs/start": 2.2.3
-    "@stillwind/cli": 0.12.0
-    "@stillwind/integration": 0.12.0
-    "@stillwind/plugin-iconify": 0.12.0
-    "@sveltejs/kit": 3.4.0
-    "@sveltejs/vite-plugin-svelte": 7.3.1
-    "@tanstack/react-router": 1.170.46
-    "@tanstack/react-start": 1.169.5
-    "@tauri-apps/api": 2.12.5
-    "@types/hast": 3.0.5
-    "@types/node": 26.6.6
-    "@types/react": 19.3.0
-    "@types/react-dom": 19.3.0
-    "@vitejs/plugin-react": 6.3.0
-    "@vitejs/plugin-rsc": 0.5.39
-    astro: 7.4.13
-    beautiful-mermaid: 1.1.3
-    cf: 1.0.0-rc.6
-    github-slugger: 2.0.0
+    "@astrojs/check": ^0.9.12
+    "@astrojs/svelte": ^9.1.7
+    "@builder.io/qwik": ^1.20.5
+    "@builder.io/qwik-city": ^1.20.5
+    "@cloudflare/nimbus-docs": ^0.21.0
+    "@fontsource/instrument-sans": ^5.3.1
+    "@hey-api/openapi-ts": ^0.99.0
+    "@hono/vite-build": ^1.13.0
+    "@iconify-json/lucide": ^1.2.168
+    "@iconify-json/simple-icons": ^1.2.107
+    "@react-router/dev": ^8.5.5
+    "@solidjs/meta": ^0.29.8
+    "@solidjs/router": ^1.0.3
+    "@solidjs/start": ^2.2.5
+    "@stillwind/cli": ^0.17.1
+    "@stillwind/integration": ^0.17.1
+    "@stillwind/plugin-iconify": ^0.17.1
+    "@sveltejs/kit": ^3.5.3
+    "@sveltejs/vite-plugin-svelte": ^7.3.3
+    "@tanstack/react-router": ^1.171.0
+    "@tanstack/react-start": ^1.170.1
+    # Tauri requires @tauri-apps/api and its crate to share major and minor versions.
+    "@tauri-apps/api": ~2.13.0
+    "@types/hast": ^3.0.5
+    "@types/node": ^26.6.12
+    "@types/react": ^19.3.4
+    "@types/react-dom": ^19.3.0
+    "@vitejs/plugin-react": ^6.3.1
+    "@vitejs/plugin-rsc": ^0.5.41
+    astro: ^7.5.2
+    beautiful-mermaid: ^1.1.3
+    cf: ^1.2.0
+    github-slugger: ^2.0.0
     # Nitro 2 (nitropack) runs on h3 1; h3 2 belongs to Nitro 3.
-    h3: 1.15.11
-    hono: 4.13.19
-    honox: 0.1.62
-    isbot: 5.2.3
-    nitropack: 2.13.6
-    nuxt: 4.6.4
-    pagefind: 1.6.0
-    playwright: 1.65.1
-    react: 19.3.1
-    react-dom: 19.3.1
-    react-router: 8.5.2
-    react-server-dom-webpack: 19.3.1
-    rehype-stringify: 10.0.1
-    remark-frontmatter: 5.0.0
-    remark-gfm: 4.0.1
-    remark-parse: 11.0.0
-    remark-rehype: 11.1.2
-    rolldown: 1.3.3
-    # SolidStart is Solid 1's framework: @solidjs/start 2.2.3 requires solid-js 1
+    # fetchlet/nitro is a Nitro 2 preset on nitropack 2's h3 1 (docs/TODO.md, Nitro 3 and h3 2).
+    h3: ^1.15.11
+    # Waku depends on hono 4, and its middleware types must match the app's Hono.
+    hono: ^4.13.27
+    honox: ^0.1.64
+    isbot: ^5.2.6
+    nitropack: ^2.14.0
+    nuxt: ^4.7.1
+    pagefind: ^1.6.0
+    playwright: ^1.66.1
+    react: ^19.3.1
+    react-dom: ^19.3.1
+    react-router: ^8.5.5
+    react-server-dom-webpack: ^19.3.1
+    rehype-stringify: ^10.0.1
+    remark-frontmatter: ^5.0.0
+    remark-gfm: ^4.0.1
+    remark-parse: ^11.0.0
+    remark-rehype: ^11.1.2
+    rolldown: ^1.5.1
+    # SolidStart is Solid 1's framework: @solidjs/start 2.2 requires solid-js 1
     # and @solidjs/router below 2, so the Solid packages follow their v1-latest tags.
-    solid-js: 1.9.20
-    stillwind: 0.12.0
-    svelte: 5.58.0
-    svelte-check: 4.7.8
+    solid-js: ^1.9.21
+    stillwind: ^0.17.1
+    svelte: ^5.63.0
+    svelte-check: ^4.8.1
     # TypeScript 7 waits for svelte-check and @astrojs/check, which accept 5 and 6.
-    typescript: 6.0.3
-    unified: 11.0.5
-    unist-util-visit: 5.2.0
-    valibot: 1.5.0
+    # @astrojs/check accepts TypeScript 5 and 6 only.
+    typescript: ^6.0.3
+    unified: ^11.0.5
+    unist-util-visit: ^5.2.0
+    valibot: ^1.6.0
+    # vinext 1.4.9's server requires node:stream through require(), which fetchlet
+    # does not provide; see docs/TODO.md.
     vinext: 1.4.6
-    vite: npm:@voidzero-dev/vite-plus-core@8.3.8000
-    vite-plus: 1.7.0
-    vue: 3.5.45
-    vue-tsc: 3.3.14
-    waku: 1.0.0-rc.5
-    yaml: 2.9.1
+    # Exact: vite-plus depends on this exact vite-plus-core, and the override below
+    # gives every package that copy.
+    vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
+    vite-plus: ^1.11.1
+    vue: ^3.5.48
+    vue-tsc: ^3.4.4
+    waku: ^1.0.0-rc.7
+    yaml: ^2.9.1
 
   # The ranges fetchlet, @fetchlet/web and @fetchlet/node publish for their
   # runtime dependencies. pnpm writes them into the published manifests, so
   # they stay semver ranges that deduplicate with the application's own copies.
   dep:
     "@exodus/bytes": ^1.16.0
-    "@formatjs/intl-datetimeformat": ^8.2.0
-    "@formatjs/intl-displaynames": ^8.0.3
-    "@formatjs/intl-durationformat": ^0.13.0
-    "@formatjs/intl-getcanonicallocales": ^3.4.0
-    "@formatjs/intl-listformat": ^9.1.0
-    "@formatjs/intl-locale": ^5.5.0
-    "@formatjs/intl-numberformat": ^10.1.0
-    "@formatjs/intl-pluralrules": ^7.1.0
-    "@formatjs/intl-relativetimeformat": ^13.0.3
-    "@formatjs/intl-segmenter": ^12.3.2
-    "@formatjs/intl-supportedvaluesof": ^3.1.0
+    "@formatjs/intl-datetimeformat": ^9.0.0
+    "@formatjs/intl-displaynames": ^8.0.7
+    "@formatjs/intl-durationformat": ^0.13.3
+    "@formatjs/intl-getcanonicallocales": ^4.0.2
+    "@formatjs/intl-listformat": ^9.1.4
+    "@formatjs/intl-locale": ^5.6.1
+    "@formatjs/intl-numberformat": ^11.0.0
+    "@formatjs/intl-pluralrules": ^8.0.0
+    "@formatjs/intl-relativetimeformat": ^13.0.7
+    "@formatjs/intl-segmenter": ^12.3.7
+    "@formatjs/intl-supportedvaluesof": ^3.2.1
     buffer: ^6.0.3
-    core-js-pure: ^3.51.0
+    # core-js-pure 3.52 makes Boa loop on Hono's JSX escaping until it runs out of
+    # memory (runtime matrix, boa/hono/jsx-escaping); see docs/TODO.md.
+    core-js-pure: ~3.51.0
     # The crossws of Nitro 2, whose Deno adapter the Nitro runtime serves upgrades with.
+    # The Nitro 2 runtime shares nitropack 2's crossws 0.3 (docs/TODO.md, Nitro 3 and h3 2).
     crossws: ^0.3.5
     # Shares Hono with the application; the Waku adapter imports it at run time.
-    hono: ^4.13.19
+    # Waku depends on hono 4, and its middleware types must match the app's Hono.
+    hono: ^4.13.27
     pathe: ^2.0.3
     # The Node stream modules import files under lib/, which are not public API.
     readable-stream: ~4.8.0
-    rolldown: ^1.3.3
+    rolldown: ^1.5.1
     # Exact: Fetch reads the polyfill's internal disturbed slot
     # (packages/web/src/internal/streams/stream-state.ts).
     web-streams-polyfill: 4.5.1
@@ -117,12 +129,12 @@ catalogs:
   # for fetchlet/solid and examples/solid-axum. The default catalog keeps
   # Solid 1 for SolidStart.
   solid2:
-    "@solidjs/meta": 2.0.0
-    "@solidjs/router": 2.0.1
-    "@solidjs/vite-plugin": 3.0.1
-    "@solidjs/web": 2.0.4
-    filesystem-routing: 0.5.0
-    solid-js: 2.0.4
+    "@solidjs/meta": ^2.0.0
+    "@solidjs/router": ^2.0.1
+    "@solidjs/vite-plugin": ^3.0.1
+    "@solidjs/web": ^2.0.6
+    filesystem-routing: ^0.5.0
+    solid-js: ^2.0.6
 
 # One version covers every published npm package and crate; see docs/releasing.md.
 # tools/release/check.ts keeps the fixed group in step with packages/ and the
@@ -154,96 +166,5 @@ allowBuilds:
   workerd: false
 
 minimumReleaseAgeExclude:
-  - hono@4.13.19
-  - "@solidjs/start@2.2.3"
-  - vinext@1.4.6
-  - "@oxc-project/runtime@0.159.0"
-  - "@oxc-project/types@0.159.0"
-  - "@oxfmt/binding-android-arm-eabi@0.79.0"
-  - "@oxfmt/binding-android-arm64@0.79.0"
-  - "@oxfmt/binding-darwin-arm64@0.79.0"
-  - "@oxfmt/binding-darwin-x64@0.79.0"
-  - "@oxfmt/binding-freebsd-x64@0.79.0"
-  - "@oxfmt/binding-linux-arm-gnueabihf@0.79.0"
-  - "@oxfmt/binding-linux-arm-musleabihf@0.79.0"
-  - "@oxfmt/binding-linux-arm64-gnu@0.79.0"
-  - "@oxfmt/binding-linux-arm64-musl@0.79.0"
-  - "@oxfmt/binding-linux-ppc64-gnu@0.79.0"
-  - "@oxfmt/binding-linux-riscv64-gnu@0.79.0"
-  - "@oxfmt/binding-linux-riscv64-musl@0.79.0"
-  - "@oxfmt/binding-linux-s390x-gnu@0.79.0"
-  - "@oxfmt/binding-linux-x64-gnu@0.79.0"
-  - "@oxfmt/binding-linux-x64-musl@0.79.0"
-  - "@oxfmt/binding-openharmony-arm64@0.79.0"
-  - "@oxfmt/binding-win32-arm64-msvc@0.79.0"
-  - "@oxfmt/binding-win32-ia32-msvc@0.79.0"
-  - "@oxfmt/binding-win32-x64-msvc@0.79.0"
-  - "@oxlint/binding-android-arm-eabi@1.94.0"
-  - "@oxlint/binding-android-arm64@1.94.0"
-  - "@oxlint/binding-darwin-arm64@1.94.0"
-  - "@oxlint/binding-darwin-x64@1.94.0"
-  - "@oxlint/binding-freebsd-x64@1.94.0"
-  - "@oxlint/binding-linux-arm-gnueabihf@1.94.0"
-  - "@oxlint/binding-linux-arm-musleabihf@1.94.0"
-  - "@oxlint/binding-linux-arm64-gnu@1.94.0"
-  - "@oxlint/binding-linux-arm64-musl@1.94.0"
-  - "@oxlint/binding-linux-ppc64-gnu@1.94.0"
-  - "@oxlint/binding-linux-riscv64-gnu@1.94.0"
-  - "@oxlint/binding-linux-riscv64-musl@1.94.0"
-  - "@oxlint/binding-linux-s390x-gnu@1.94.0"
-  - "@oxlint/binding-linux-x64-gnu@1.94.0"
-  - "@oxlint/binding-linux-x64-musl@1.94.0"
-  - "@oxlint/binding-openharmony-arm64@1.94.0"
-  - "@oxlint/binding-win32-arm64-msvc@1.94.0"
-  - "@oxlint/binding-win32-ia32-msvc@1.94.0"
-  - "@oxlint/binding-win32-x64-msvc@1.94.0"
-  - "@oxlint/plugins@1.94.0"
-  - "@tauri-apps/api@2.12.5"
-  - "@tsrs/darwin-arm64@7.1.0-beta.tsrs2"
-  - "@tsrs/darwin-x64@7.1.0-beta.tsrs2"
-  - "@tsrs/linux-arm64-gnu@7.1.0-beta.tsrs2"
-  - "@tsrs/linux-arm64-musl@7.1.0-beta.tsrs2"
-  - "@tsrs/linux-x64-gnu@7.1.0-beta.tsrs2"
-  - "@tsrs/linux-x64-musl@7.1.0-beta.tsrs2"
-  - "@tsrs/win32-arm64@7.1.0-beta.tsrs2"
-  - "@tsrs/win32-x64@7.1.0-beta.tsrs2"
-  - "@voidzero-dev/vite-plus-core@8.3.8000"
-  - "@voidzero-dev/vite-plus-darwin-arm64@1.7.0"
-  - "@voidzero-dev/vite-plus-darwin-x64@1.7.0"
-  - "@voidzero-dev/vite-plus-linux-arm64-gnu@1.7.0"
-  - "@voidzero-dev/vite-plus-linux-arm64-musl@1.7.0"
-  - "@voidzero-dev/vite-plus-linux-x64-gnu@1.7.0"
-  - "@voidzero-dev/vite-plus-linux-x64-musl@1.7.0"
-  - "@voidzero-dev/vite-plus-win32-arm64-msvc@1.7.0"
-  - "@voidzero-dev/vite-plus-win32-x64-msvc@1.7.0"
-  - oxfmt@0.79.0
-  - oxlint@1.94.0
-  - tsrs@7.1.0-beta.tsrs2
-  - vite-plus@1.7.0
-  - "@astrojs/runtime@0.1.2"
-  - "@formatjs/intl-datetimeformat@8.2.0"
-  - "@react-router/dev@8.5.2"
-  - "@react-router/node@8.5.2"
-  - "@rolldown/binding-android-arm-eabi@1.3.3"
-  - "@rolldown/binding-android-arm64@1.3.3"
-  - "@rolldown/binding-darwin-arm64@1.3.3"
-  - "@rolldown/binding-darwin-x64@1.3.3"
-  - "@rolldown/binding-freebsd-x64@1.3.3"
-  - "@rolldown/binding-linux-arm-gnueabihf@1.3.3"
-  - "@rolldown/binding-linux-arm64-gnu@1.3.3"
-  - "@rolldown/binding-linux-arm64-musl@1.3.3"
-  - "@rolldown/binding-linux-ppc64-gnu@1.3.3"
-  - "@rolldown/binding-linux-s390x-gnu@1.3.3"
-  - "@rolldown/binding-linux-x64-gnu@1.3.3"
-  - "@rolldown/binding-linux-x64-musl@1.3.3"
-  - "@rolldown/binding-openharmony-arm64@1.3.3"
-  - "@rolldown/binding-wasm32-wasi@1.3.3"
-  - "@rolldown/binding-win32-arm64-msvc@1.3.3"
-  - "@rolldown/binding-win32-x64-msvc@1.3.3"
-  - "@sveltejs/kit@3.4.0"
-  - astro@7.4.13
-  - react-router@8.5.2
-  - rolldown@1.3.3
-  - svelte@5.58.0
-  - "@cloudflare/nimbus-docs@0.20.2"
-  - "@iconify-json/lucide@1.2.160"
+  - "@stillwind/*"
+  - stillwind

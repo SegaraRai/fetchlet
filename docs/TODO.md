@@ -12,7 +12,7 @@ resolve it.
 `fetchlet/nitro` is a Nitro 2 preset. Its runtime imports `toWebHandler` from
 h3 and its declarations augment h3's event context, so the package declares
 `h3` ^1.0.0 as an optional peer that shares the h3 instance nitropack 2 uses.
-Nuxt 4.6.4 runs on nitropack 2, which `examples/nuxt-axum` verifies.
+Nuxt 4.7.1 runs on nitropack 2, which `examples/nuxt-axum` verifies.
 
 h3 2 belongs to Nitro 3 (`nitro` on npm, a release candidate since
 October 2026), which no framework release depends on yet; SolidStart 2 and
@@ -167,6 +167,49 @@ connections and build and retirement totals for operators.
 
 Concurrent invocations within one instance wait until async context is
 available on every engine.
+
+### vinext 1.4.9 and `node:stream`
+
+The server bundle of vinext 1.4.9 calls `require("stream")` while it
+starts, and fetchlet answers that it is not available, so the vinext example
+does not start. The workspace keeps vinext at 1.4.6. Provide `node:stream`
+to CommonJS requires, or find what vinext needs it for, then lift the pin.
+
+Sources: [vinext integration](../packages/fetchlet/src/integrations/vinext/index.ts).
+
+### Waku example after the dependency update
+
+Since the dependency update of December 2026, the Waku example answers its
+page with a 500 error page whose digest is empty, on QuickJS and V8 alike.
+The previous lockfile passes. Pinning waku, `@vitejs/plugin-rsc`, React,
+Hono, Vite+, srvx, `@hono/node-server`, magic-string or
+`@vitejs/plugin-react` back one at a time does not restore it, so bisect the
+lockfile to find the package or combination, and fix the adapter or pin it.
+Waku 1.0.0-rc.7 also stopped passing `notFoundHtml` to server entry
+adapters, so `fetchlet/waku` leaves unmatched routes to Waku's handler.
+
+Sources: [Waku adapter](../packages/fetchlet/src/integrations/waku/adapter.ts),
+[Waku example](../examples/waku-axum).
+
+### Boa with core-js-pure 3.52
+
+With core-js-pure 3.52, Boa loops on the runtime matrix's
+`boa/hono/jsx-escaping` request until it runs out of memory, and the Boa host
+fails the checks after it; QuickJS and V8 pass. The workspace keeps
+core-js-pure at 3.51. Find the polyfill that 3.52 changed and whether Boa or
+the polyfill is at fault, then lift the pin.
+
+Sources: [runtime matrix](../tools/matrix/runtime.ts).
+
+### Post-quantum TLS for outbound connections
+
+`fetchlet-net` verifies TLS servers with rustls' ring provider, which rustls
+0.23.48 deprecates because ring has no post-quantum key exchange. The
+connector and the TLS tests allow the deprecation for now. Move them to a
+provider with hybrid post-quantum groups, such as aws-lc-rs, once its build
+requirements are checked on every target the crates support.
+
+Sources: [connector](../crates/fetchlet-net/src/network/connector.rs).
 
 ### zstd for outbound fetch
 

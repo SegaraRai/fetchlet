@@ -1,27 +1,27 @@
 {
   "environment": {
-    "node": "v26.13.1",
+    "node": "v26.15.1",
     "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
     "platform": "win32-x64",
     "engines": {
-      "quickjs": "rquickjs 0.14.0",
+      "quickjs": "rquickjs 0.15.0",
       "boa": "boa_engine 0.22.0",
-      "v8": "v8 150.4.0"
+      "v8": "v8 158.1.0"
     },
     "packages": {
       "@fetchlet-internal/tools-examples": "0.0.0",
-      "@sveltejs/kit": "3.4.0",
-      "@sveltejs/vite-plugin-svelte": "7.3.1",
-      "@types/node": "26.6.6",
-      "fetchlet": "0.0.0",
-      "svelte": "5.58.0",
-      "svelte-check": "4.7.8",
+      "@sveltejs/kit": "3.5.3",
+      "@sveltejs/vite-plugin-svelte": "7.3.3",
+      "@types/node": "26.6.12",
+      "fetchlet": "0.1.1",
+      "svelte": "5.63.0",
+      "svelte-check": "4.8.1",
       "typescript": "6.0.3",
-      "vite-plus": "1.7.0"
+      "vite-plus": "1.11.1"
     }
   },
   "backend": "quickjs",
-  "browser": "159.0.8154.6",
+  "browser": "161.0.8219.4",
   "summary": {
     "passed": 18,
     "failed": 0

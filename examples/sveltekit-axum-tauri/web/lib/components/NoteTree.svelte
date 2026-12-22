@@ -19,8 +19,10 @@
           <a
             href={noteHref(node.path)}
             aria-current={current === node.path ? "page" : undefined}
-            title={node.path}>{node.title ?? node.name}</a
+            title={node.path}
           >
+            {node.title ?? node.name}
+          </a>
         {/if}
       </li>
     {/each}

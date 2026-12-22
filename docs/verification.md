@@ -72,9 +72,10 @@ workspace `rust-version`), Node, the pnpm and Vite+ versions the root manifest
 and CI pin, and Visual Studio with LLVM. Each result file records the exact
 toolchain, engine and package versions. Fuzzing uses nightly Rust.
 Dependencies are pinned by `Cargo.lock` and `pnpm-lock.yaml`. The default pnpm
-catalog names the exact version of each package the workspace develops and
-records results with; the `dep` catalog holds the semver ranges `fetchlet`
-publishes for its runtime dependencies. CI runs the regular suites on Windows and Linux
+catalog names the semver range of each package the workspace develops and
+records results with, and the lockfile fixes the version within it; the `dep`
+catalog holds the semver ranges `fetchlet` publishes for its runtime
+dependencies. CI runs the regular suites on Windows and Linux
 ([security testing](security-testing.md#continuous-checks)).
 
 `.github/workflows/actions.lock` records the commit of each action the

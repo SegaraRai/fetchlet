@@ -30,11 +30,7 @@ interface Entry {
   buildEnhancers: string[];
 }
 
-function entry(
-  processRequest: MiddlewareHandler,
-  options?: FetchletWakuOptions,
-  notFoundHtml?: string,
-): Entry {
+function entry(processRequest: MiddlewareHandler, options?: FetchletWakuOptions): Entry {
   return adapter(
     {
       processRequest,
@@ -42,7 +38,6 @@ function entry(
       config: {
         distDir: "dist",
       },
-      notFoundHtml,
     },
     options,
   ) as Entry;
@@ -79,16 +74,6 @@ describe("fetchlet/waku adapter", () => {
   test("serves a request without a context", async () => {
     const response = await entry(async (c) => c.text("ok")).fetch(new Request("https://app.test/"));
     expect(await response.text()).toBe("ok");
-  });
-
-  test("answers Waku's not-found page, or plain text without one", async () => {
-    const next = (async (_c, next) => next()) as MiddlewareHandler;
-    const html = await entry(next, {}, "<h1>missing</h1>").fetch(new Request("https://app.test/"));
-    expect(html.status).toBe(404);
-    expect(await html.text()).toBe("<h1>missing</h1>");
-    const text = await entry(next).fetch(new Request("https://app.test/"));
-    expect(text.status).toBe(404);
-    expect(await text.text()).toBe("404 Not Found");
   });
 
   test("runs the app's Hono middleware before Waku's handler", async () => {

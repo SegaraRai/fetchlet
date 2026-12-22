@@ -90,17 +90,17 @@
       <span class="status" aria-live="polite">
         {#if saveNote.pending}Saving…{:else if dirty}Unsaved changes{:else}Saved{/if}
       </span>
-      <button type="submit" class="primary" disabled={!!saveNote.pending}
-        >Save <kbd>Ctrl+S</kbd></button
-      >
+      <button type="submit" class="primary" disabled={!!saveNote.pending}>
+        Save <kbd>Ctrl+S</kbd>
+      </button>
     </header>
 
     {#if conflict !== undefined}
       <div class="banner warning" role="alert">
         <p>This note was {conflict === null ? "deleted" : "changed"} after it was loaded.</p>
-        <button {...saveNote.fields.overwrite.as("submit", conflict ?? "")}
-          >Overwrite with this version</button
-        >
+        <button {...saveNote.fields.overwrite.as("submit", conflict ?? "")}>
+          Overwrite with this version
+        </button>
         <a href={noteHref(path) + "/edit"} data-sveltekit-reload>Discard and reload</a>
       </div>
     {:else if changedOnDisk}

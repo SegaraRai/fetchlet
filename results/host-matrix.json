@@ -1,12 +1,12 @@
 {
   "environment": {
-    "node": "v26.13.1",
+    "node": "v26.15.1",
     "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
     "platform": "win32-x64",
     "engines": {
-      "quickjs": "rquickjs 0.14.0",
+      "quickjs": "rquickjs 0.15.0",
       "boa": "boa_engine 0.22.0",
-      "v8": "v8 150.4.0"
+      "v8": "v8 158.1.0"
     }
   },
   "summary": {

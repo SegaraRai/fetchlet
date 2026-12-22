@@ -177,6 +177,8 @@ function nativeCallSitePrototype(): object | undefined {
   try {
     const target: { stack?: unknown } = {};
     Error.captureStackTrace?.(target);
+    // Reading `stack` formats it, which is what calls prepareStackTrace above.
+    // oxlint-disable-next-line typescript/no-meaningless-void-operator
     void target.stack;
   } finally {
     if (hadPrepare) {

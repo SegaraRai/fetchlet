@@ -24,7 +24,6 @@ test = false
 doc = false
 bench = false
 
-
 [[bin]]
 name = "bridge_bodies"
 path = "fuzz_targets/bridge_bodies.rs"

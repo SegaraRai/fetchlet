@@ -48,12 +48,10 @@ const { rscMiddleware, middlewareRunner } = honoMiddleware;
  */
 const adapter: (handlers: unknown, options?: FetchletWakuOptions) => unknown =
   createServerEntryAdapter(
-    ({ processRequest, processBuild, config, notFoundHtml }, options: FetchletWakuOptions = {}) => {
+    ({ processRequest, processBuild, config }, options: FetchletWakuOptions = {}) => {
       const { middlewareFns = [], middlewareModules = {}, ...fetchlet } = options;
+      // Waku's RSC handler answers unmatched routes with the app's 404 page itself.
       const app = new Hono();
-      app.notFound((c) =>
-        notFoundHtml ? c.html(notFoundHtml, 404) : c.text("404 Not Found", 404),
-      );
       for (const middlewareFn of middlewareFns) {
         app.use(middlewareFn({ app }));
       }

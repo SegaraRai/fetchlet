@@ -143,6 +143,8 @@ static VTABLE: v8::RustAllocatorVtable<ArrayBufferBudget> = v8::RustAllocatorVta
     allocate_uninitialized,
     free,
     drop: drop_budget,
+    // The budget refuses allocations itself; V8 keeps its own per-buffer maximum.
+    max_allocation_size: None,
 };
 
 #[cfg(test)]

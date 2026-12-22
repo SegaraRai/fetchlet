@@ -8,7 +8,7 @@ describes the suites. Each section names the versions its run recorded.
 
 ## Engine matrix
 
-`vp run test:matrix`. Recorded with rustc 1.100.0 (0ef1bc386 2026-11-09), Node v26.13.1 on win32-x64; rquickjs 0.14.0, boa_engine 0.22.0, v8 150.4.0. Plain functions, Hono JSX and SvelteKit fixtures, and the Web API probe suite as one item.
+`vp run test:matrix`. Recorded with rustc 1.100.0 (0ef1bc386 2026-11-09), Node v26.15.1 on win32-x64; rquickjs 0.15.0, boa_engine 0.22.0, v8 158.1.0. Plain functions, Hono JSX and SvelteKit fixtures, and the Web API probe suite as one item.
 
 | Engine           | Functions | Hono  | SvelteKit | Web API probes |
 | ---------------- | --------- | ----- | --------- | -------------- |
@@ -23,14 +23,14 @@ describes the suites. Each section names the versions its run recorded.
 
 | Engine           | Passed  | Engine version    |
 | ---------------- | ------- | ----------------- |
-| QuickJS          | 35 / 35 | rquickjs 0.14.0   |
+| QuickJS          | 35 / 35 | rquickjs 0.15.0   |
 | Boa              | 35 / 35 | boa_engine 0.22.0 |
-| V8               | 35 / 35 | v8 150.4.0        |
-| Node (reference) | 35 / 35 | v26.13.1          |
+| V8               | 35 / 35 | v8 158.1.0        |
+| Node (reference) | 35 / 35 | v26.15.1          |
 
 ## Host services
 
-`vp run test:host`. Recorded with rustc 1.100.0 (0ef1bc386 2026-11-09), Node v26.13.1 on win32-x64; rquickjs 0.14.0, boa_engine 0.22.0, v8 150.4.0. JavaScript fetch through mock transports.
+`vp run test:host`. Recorded with rustc 1.100.0 (0ef1bc386 2026-11-09), Node v26.15.1 on win32-x64; rquickjs 0.15.0, boa_engine 0.22.0, v8 158.1.0. JavaScript fetch through mock transports.
 
 | Engine  | Passed  |
 | ------- | ------- |
@@ -40,7 +40,7 @@ describes the suites. Each section names the versions its run recorded.
 
 ## Conformance
 
-`vp run test:conformance`. Recorded with rustc 1.100.0 (0ef1bc386 2026-11-09), Node v26.13.1 on win32-x64; rquickjs 0.14.0, boa_engine 0.22.0, v8 150.4.0. Passed / failed, with recorded known failures; [conformance](../conformance.md) explains each category.
+`vp run test:conformance`. Recorded with rustc 1.100.0 (0ef1bc386 2026-11-09), Node v26.15.1 on win32-x64; rquickjs 0.15.0, boa_engine 0.22.0, v8 158.1.0. Passed / failed, with recorded known failures; [conformance](../conformance.md) explains each category.
 WPT c43f14b481a9 (178 files), Test262 2e58f87d8350 (44 files).
 Unexpected results: 0.
 
@@ -64,14 +64,14 @@ Unexpected results: 0.
 
 ## Polyfills
 
-`vp run test:polyfills`. Recorded with rustc 1.100.0 (0ef1bc386 2026-11-09), Node v26.13.1 on win32-x64; rquickjs 0.14.0, boa_engine 0.22.0, v8 150.4.0. 11 of 11 checks passed. Bundle sizes of the test builds:
+`vp run test:polyfills`. Recorded with rustc 1.100.0 (0ef1bc386 2026-11-09), Node v26.15.1 on win32-x64; rquickjs 0.15.0, boa_engine 0.22.0, v8 158.1.0. 11 of 11 checks passed. Bundle sizes of the test builds:
 
 | Build   | Bytes     | Intl polyfills                                                                                                                                                                                    |
 | ------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| quickjs | 2,716,449 | Intl.getCanonicalLocales, Intl.Locale, Intl.PluralRules, Intl.NumberFormat, Intl.DateTimeFormat, Intl.ListFormat, Intl.DisplayNames, Intl.RelativeTimeFormat, Intl.Segmenter, Intl.DurationFormat |
-| v8      | 490,239   | none                                                                                                                                                                                              |
-| plain   | 490,027   | none                                                                                                                                                                                              |
-| plural  | 1,142,263 | Intl.getCanonicalLocales, Intl.Locale, Intl.PluralRules                                                                                                                                           |
+| quickjs | 2,978,163 | Intl.getCanonicalLocales, Intl.Locale, Intl.PluralRules, Intl.NumberFormat, Intl.DateTimeFormat, Intl.ListFormat, Intl.DisplayNames, Intl.RelativeTimeFormat, Intl.Segmenter, Intl.DurationFormat |
+| v8      | 489,931   | none                                                                                                                                                                                              |
+| plain   | 489,719   | none                                                                                                                                                                                              |
+| plural  | 1,228,936 | Intl.getCanonicalLocales, Intl.Locale, Intl.PluralRules                                                                                                                                           |
 
 ## Examples
 
@@ -79,26 +79,26 @@ Unexpected results: 0.
 
 | Example                      | QuickJS | Boa     | V8      | Framework                     | Browser       |
 | ---------------------------- | ------- | ------- | ------- | ----------------------------- | ------------- |
-| sveltekit-axum               | 18 / 18 | 18 / 18 | 18 / 18 | @sveltejs/kit 3.4.0           | 159.0.8154.6  |
-| sveltekit-axum-tauri         | 15 / 15 | 15 / 15 | 15 / 15 | @sveltejs/kit 3.4.0           | 159.0.8154.6  |
-| sveltekit-axum-tauri-desktop | 5 / 5   | 5 / 5   | 5 / 5   | @sveltejs/kit 3.4.0           | 158.0.4370.33 |
-| astro-axum                   | 13 / 13 | 13 / 13 | 13 / 13 | astro 7.4.13                  | 159.0.8154.6  |
-| astro-axum-vite-dev          | 5 / 5   | 5 / 5   | 5 / 5   | astro 7.4.13                  | 159.0.8154.6  |
-| nuxt-axum                    | 13 / 13 | 13 / 13 | 13 / 13 | nuxt 4.6.4                    | 159.0.8154.6  |
-| react-router-axum            | 14 / 14 | 14 / 14 | 14 / 14 | react-router 8.5.2            | 159.0.8154.6  |
-| react-router-axum-vite-dev   | 5 / 5   | 5 / 5   | 5 / 5   | react-router 8.5.2            | 159.0.8154.6  |
-| honox-axum                   | 12 / 12 | 12 / 12 | 12 / 12 | honox 0.1.62                  | 159.0.8154.6  |
-| honox-tauri                  | 10 / 10 | 10 / 10 | 10 / 10 | honox 0.1.62                  | 158.0.4370.33 |
-| tanstack-start-axum          | 12 / 12 | 12 / 12 | 12 / 12 | @tanstack/react-start 1.169.5 | 159.0.8154.6  |
-| tanstack-start-axum-vite-dev | 5 / 5   | —       | 5 / 5   | @tanstack/react-start 1.169.5 | 159.0.8154.6  |
-| solidstart-axum              | 13 / 13 | 13 / 13 | 13 / 13 | @solidjs/start 2.2.3          | 159.0.8154.6  |
-| solidstart-axum-vite-dev     | 5 / 5   | 5 / 5   | 5 / 5   | @solidjs/start 2.2.3          | 159.0.8154.6  |
-| solid-axum                   | 12 / 12 | 12 / 12 | 12 / 12 | solid-js 2.0.4                | 159.0.8154.6  |
-| qwik-city-axum               | 12 / 12 | 12 / 12 | 12 / 12 | @builder.io/qwik-city 1.20.4  | 159.0.8154.6  |
+| sveltekit-axum               | 18 / 18 | 18 / 18 | 18 / 18 | @sveltejs/kit 3.5.3           | 161.0.8219.4  |
+| sveltekit-axum-tauri         | 15 / 15 | 15 / 15 | 15 / 15 | @sveltejs/kit 3.5.3           | 161.0.8219.4  |
+| sveltekit-axum-tauri-desktop | 5 / 5   | 5 / 5   | 5 / 5   | @sveltejs/kit 3.5.3           | 159.0.4402.72 |
+| astro-axum                   | 13 / 13 | 13 / 13 | 13 / 13 | astro 7.5.2                   | 161.0.8219.4  |
+| astro-axum-vite-dev          | 5 / 5   | 5 / 5   | 5 / 5   | astro 7.5.2                   | 161.0.8219.4  |
+| nuxt-axum                    | 13 / 13 | 13 / 13 | 13 / 13 | nuxt 4.7.1                    | 161.0.8219.4  |
+| react-router-axum            | 14 / 14 | 14 / 14 | 14 / 14 | react-router 8.5.5            | 161.0.8219.4  |
+| react-router-axum-vite-dev   | 5 / 5   | 5 / 5   | 5 / 5   | react-router 8.5.5            | 161.0.8219.4  |
+| honox-axum                   | 12 / 12 | 12 / 12 | 12 / 12 | honox 0.1.64                  | 161.0.8219.4  |
+| honox-tauri                  | 10 / 10 | 10 / 10 | 10 / 10 | honox 0.1.64                  | 159.0.4402.72 |
+| tanstack-start-axum          | 12 / 12 | 12 / 12 | 12 / 12 | @tanstack/react-start 1.170.1 | 161.0.8219.4  |
+| tanstack-start-axum-vite-dev | 5 / 5   | —       | 5 / 5   | @tanstack/react-start 1.170.1 | 161.0.8219.4  |
+| solidstart-axum              | 13 / 13 | 13 / 13 | 13 / 13 | @solidjs/start 2.2.5          | 161.0.8219.4  |
+| solidstart-axum-vite-dev     | 5 / 5   | 5 / 5   | 5 / 5   | @solidjs/start 2.2.5          | 161.0.8219.4  |
+| solid-axum                   | 12 / 12 | 12 / 12 | 12 / 12 | solid-js 2.0.6                | 161.0.8219.4  |
+| qwik-city-axum               | 12 / 12 | 12 / 12 | 12 / 12 | @builder.io/qwik-city 1.20.5  | 161.0.8219.4  |
 | waku-axum                    | 12 / 12 | 12 / 12 | 12 / 12 | waku 1.0.0-rc.5               | 159.0.8154.6  |
-| vinext-axum                  | 12 / 12 | 12 / 12 | 12 / 12 | vinext 1.4.6                  | 159.0.8154.6  |
-| vanilla-axum                 | 17 / 17 | 17 / 17 | 17 / 17 | —                             | 159.0.8154.6  |
-| vanilla-axum-vite-dev        | 5 / 5   | 5 / 5   | 5 / 5   | —                             | 159.0.8154.6  |
+| vinext-axum                  | 12 / 12 | 12 / 12 | 12 / 12 | vinext 1.4.6                  | 161.0.8219.4  |
+| vanilla-axum                 | 17 / 17 | 17 / 17 | 17 / 17 | —                             | 161.0.8219.4  |
+| vanilla-axum-vite-dev        | 5 / 5   | 5 / 5   | 5 / 5   | —                             | 161.0.8219.4  |
 | vanilla-cli                  | 5 / 5   | 5 / 5   | 5 / 5   | —                             | —             |
 
 ## Framework features

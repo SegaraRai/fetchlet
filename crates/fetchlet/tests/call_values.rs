@@ -201,3 +201,18 @@ async fn handles_carry_bytes_and_context() -> anyhow::Result<()> {
     }
     Ok(())
 }
+
+#[tokio::test]
+async fn a_source_may_contain_a_raw_nul_character() -> anyhow::Result<()> {
+    // Some packages ship a NUL character as is inside a template literal.
+    for backend in backends() {
+        let mut app = App::builder(backend)
+            .module(Module::new(
+                "globalThis.fetchletExports = { joined: () => `a\u{0}b` };",
+            ))
+            .limits(limits())
+            .build()?;
+        assert_eq!(app.call_json("joined", &[]).await?, json!("a\u{0}b"));
+    }
+    Ok(())
+}
