@@ -2,6 +2,16 @@
   dir: crates/fetchlet-http
   intents:
     - initial-release
+"@fetchlet-crates/fetchlet-http@0.2.0":
+  dir: crates/fetchlet-http
+  intents:
+    - blunt-statuses-point
+    - one-worker-setting
+    - patient-queues-end
+    - plain-hosts-chain
+    - reports-follow-calls
+    - structured-errors-tell
+    - typed-limits-match
 "@fetchlet-crates/fetchlet-net@0.1.0":
   dir: crates/fetchlet-net
   intents:
@@ -10,6 +20,10 @@
   dir: crates/fetchlet-web
   intents:
     - initial-release
+"@fetchlet-crates/fetchlet-web@0.2.0":
+  dir: crates/fetchlet-web
+  intents:
+    - typed-limits-match
 "@fetchlet-crates/fetchlet@0.1.0":
   dir: crates/fetchlet
   intents:
@@ -20,6 +34,19 @@
     - bright-pages-count
     - curly-fishes-clean
     - quiet-buffers-stay
+"@fetchlet-crates/fetchlet@0.2.0":
+  dir: crates/fetchlet
+  intents:
+    - blunt-statuses-point
+    - console-knows-caller
+    - one-engine-door
+    - patient-queues-end
+    - plain-hosts-chain
+    - reports-follow-calls
+    - structured-errors-tell
+    - tuple-calls-add
+    - typed-hosts-build
+    - typed-limits-match
 "@fetchlet/node@0.1.0":
   dir: packages/node
   intents:
@@ -50,3 +77,7 @@ fetchlet@0.1.2:
     - happy-swans-cross
     - patient-runners-leave
     - short-wombats-doubt
+fetchlet@0.2.0:
+  dir: packages/fetchlet
+  intents:
+    - calm-otters-align
