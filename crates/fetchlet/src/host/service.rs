@@ -8,7 +8,7 @@ use super::{Context, FetchPolicy, FetchTransport, RequireHttp2};
 use crate::config::check_limit;
 use crate::execution::with_timeout;
 use crate::wire::{normalize_fetch_method, validate_headers};
-use crate::{Body, Error, Limits, Request, Response, Result};
+use crate::{Body, Error, LimitKind, Limits, Request, Response, Result};
 
 // Fetch HTTP-redirect algorithm: https://fetch.spec.whatwg.org/#http-redirect-fetch
 const FETCH_REDIRECT_LIMIT: usize = 20;
@@ -67,7 +67,7 @@ impl FetchService {
                 .await?;
             let (parts, body) = response.into_parts();
             let body = body
-                .into_buffered(limits.response_body_bytes, "response body bytes")
+                .into_buffered(limits.response_body_bytes, LimitKind::ResponseBodyBytes)
                 .await?;
             Ok(Response::from_parts(parts, body))
         };
@@ -109,8 +109,8 @@ impl FetchService {
         redirect: Redirect,
         limits: Limits,
     ) -> Result<Response> {
-        let mut request =
-            request.map(|body| body.limited(limits.request_body_bytes, "request body bytes"));
+        let mut request = request
+            .map(|body| body.limited(limits.request_body_bytes, LimitKind::RequestBodyBytes));
         for redirects_followed in 0..=FETCH_REDIRECT_LIMIT {
             // Only the first hop streams: a redirect drops a streamed body.
             let streamed = !request.body().is_buffered();
@@ -129,10 +129,14 @@ impl FetchService {
             }
 
             if redirects_followed == FETCH_REDIRECT_LIMIT {
-                return Err(Error::LimitExceeded("redirect hops"));
+                return Err(Error::LimitExceeded(LimitKind::Redirects));
             }
 
-            check_limit(limits.redirects, redirects_followed + 1, "redirect hops")?;
+            check_limit(
+                limits.redirects,
+                redirects_followed + 1,
+                LimitKind::Redirects,
+            )?;
             request = request_for_redirect(
                 prepared.before_credentials,
                 &prepared.url,
@@ -141,7 +145,7 @@ impl FetchService {
             )?;
         }
 
-        Err(Error::LimitExceeded("redirect hops"))
+        Err(Error::LimitExceeded(LimitKind::Redirects))
     }
 
     /// Check a request and add its credentials. `streamed` is whether its
@@ -163,7 +167,7 @@ impl FetchService {
         check_limit(
             limits.url_bytes,
             request.uri().to_string().len(),
-            "URL bytes",
+            LimitKind::UrlBytes,
         )?;
         self.policy.check(&request)?;
         validate_headers(request.headers(), limits.header_bytes)?;
@@ -210,7 +214,11 @@ fn validate_request_body(request: &Request, limits: &Limits, streamed: bool) -> 
         let body = request.body().buffered()?;
         (body.len(), body.is_empty())
     };
-    check_limit(limits.request_body_bytes, length, "request body bytes")?;
+    check_limit(
+        limits.request_body_bytes,
+        length,
+        LimitKind::RequestBodyBytes,
+    )?;
 
     let method_has_no_body = matches!(*request.method(), Method::GET | Method::HEAD);
     if method_has_no_body && !empty {
@@ -228,7 +236,7 @@ fn validate_response(response: &Response, limits: &Limits) -> Result<()> {
     check_limit(
         limits.response_body_bytes,
         response.body().declared_len(),
-        "response body bytes",
+        LimitKind::ResponseBodyBytes,
     )?;
 
     Ok(())

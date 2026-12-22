@@ -12,7 +12,7 @@ use super::protocol::Command;
 use super::streaming::stream_response_body;
 use super::{CancelledCalls, PoolState, WorkerOptions};
 use crate::app::Opened;
-use crate::{App, AppBuilder, Body, Error, Response, Result};
+use crate::{App, AppBuilder, Body, Error, LimitKind, Response, Result};
 
 /// The worker threads of one [`AppHandle`](super::AppHandle), each owning one
 /// instance, and the queue they share.
@@ -461,7 +461,10 @@ impl Command {
                     }
                 };
                 let (parts, body) = response.into_parts();
-                let prefix = match body.collect_within(None, "response body bytes").await {
+                let prefix = match body
+                    .collect_within(None, LimitKind::ResponseBodyBytes)
+                    .await
+                {
                     Ok(prefix) => prefix,
                     Err(error) => {
                         app.cancel_response_body(open).await;

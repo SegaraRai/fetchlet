@@ -165,7 +165,7 @@ and served 20 pages:
 - Each further instance adds 4 to 13 MiB on QuickJS (26 for Astro), 8 to 22
   MiB on V8 and 11 to 67 MiB on Boa.
 - These runs predate the engine heap limits. A QuickJS heap over its limit
-  now fails with `LimitExceeded("engine heap")` and retires the instance,
+  now fails with `LimitExceeded(LimitKind::HeapBytes)` and retires the instance,
   and `Limits::heap_bytes` bounds a V8 heap; the examples need
   16 to 24 MiB of it ([interrupts and heap limits](interrupts-and-heap-limits.md#measured-needs-of-the-examples)).
   Boa instances grow without a bound of their own.

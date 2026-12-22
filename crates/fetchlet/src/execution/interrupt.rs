@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
-use crate::Error;
+use crate::{Error, LimitKind};
 
 /// Why an engine stopped JavaScript.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -71,8 +71,8 @@ impl From<Interrupted> for Error {
     fn from(interrupted: Interrupted) -> Self {
         match interrupted.0 {
             StopReason::Deadline | StopReason::Startup => Error::DeadlineExceeded,
-            StopReason::Busy => Error::LimitExceeded("engine busy time"),
-            StopReason::Heap => Error::LimitExceeded("engine heap"),
+            StopReason::Busy => Error::LimitExceeded(LimitKind::BusyTimeout),
+            StopReason::Heap => Error::LimitExceeded(LimitKind::HeapBytes),
         }
     }
 }

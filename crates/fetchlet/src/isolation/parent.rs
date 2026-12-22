@@ -20,7 +20,7 @@ use super::frame::{self, Failure, Frame, Init, Outcome};
 use super::options::{ProcessOptions, Program};
 use crate::bridge::HostBridge;
 use crate::execution::{Interrupted, StopReason, WakeSignal};
-use crate::{Backend, Error, Limits, Module, Result};
+use crate::{Backend, Error, LimitKind, Limits, Module, Result};
 
 /// The reason an isolated instance's process ended, which the call that
 /// was running reports. `App` passes it through as the call's error.
@@ -272,7 +272,7 @@ impl ProcessEngine {
     /// Why the child ended, after the reader saw it go.
     fn ended(&self) -> Error {
         match lock(&self.shared.ended).as_ref() {
-            Some(Error::LimitExceeded(resource)) => Error::LimitExceeded(resource),
+            Some(Error::LimitExceeded(kind)) => Error::LimitExceeded(*kind),
             Some(Error::InstanceLost(detail)) => Error::InstanceLost(detail.clone()),
             Some(error) => Error::InstanceLost(error.to_string()),
             None => Error::InstanceLost("the process ended".into()),
@@ -351,7 +351,7 @@ impl ProcessEngine {
                     // QuickJS reports a failed allocation as an exception;
                     // the budget is the process's, so the instance retires.
                     self.shared.kill();
-                    return Err(ProcessEnded(Error::LimitExceeded("process memory")).into());
+                    return Err(ProcessEnded(Error::LimitExceeded(LimitKind::ProcessMemory)).into());
                 }
                 self.reusable = reusable;
                 outcome.into_result()
@@ -451,7 +451,7 @@ fn serve_child(shared: &Shared, mut output: ChildStdout, host: &HostBridge) {
         let _ = passing.join();
     }
     let reason = if shared.exceeded_memory() || shared.aborted_out_of_memory() {
-        Error::LimitExceeded("process memory")
+        Error::LimitExceeded(LimitKind::ProcessMemory)
     } else {
         let mut detail = describe(status);
         if let Some(report) = shared.last_report() {

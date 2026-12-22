@@ -183,7 +183,7 @@ fn failed(error: hyper_util::client::legacy::Error) -> Error {
             return match cause {
                 Error::PermissionDenied => Error::PermissionDenied,
                 Error::InvalidRequest(message) => Error::InvalidRequest(message.clone()),
-                Error::LimitExceeded(resource) => Error::LimitExceeded(resource),
+                Error::LimitExceeded(kind) => Error::LimitExceeded(*kind),
                 Error::Transport(message) => Error::Transport(message.clone()),
                 other => Error::Transport(other.to_string()),
             };

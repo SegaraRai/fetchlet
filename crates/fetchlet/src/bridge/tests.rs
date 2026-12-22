@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use super::HostBridge;
 use super::dispatcher::Whole;
 use crate::host::{FetchPolicy, FetchService, transport_fn};
-use crate::{Body, Error, HostServices, Limits, Response};
+use crate::{Body, Error, HostServices, LimitKind, Limits, Response};
 
 struct DropCounter(Arc<AtomicUsize>);
 
@@ -149,7 +149,7 @@ fn subrequest_budget_is_not_replenished_by_cancellation() {
 
     assert!(matches!(
         bridge.start_fetch(&start_request()),
-        Err(Error::LimitExceeded("subrequests"))
+        Err(Error::LimitExceeded(LimitKind::Subrequests))
     ));
 }
 
@@ -170,7 +170,7 @@ fn malformed_and_oversized_messages_are_rejected() {
     let oversized = " ".repeat(33);
     assert!(matches!(
         bridge.dispatch_operation("fetch.start", &oversized),
-        Err(Error::LimitExceeded("bridge message bytes"))
+        Err(Error::LimitExceeded(LimitKind::BridgeMessageBytes))
     ));
 }
 
@@ -336,7 +336,9 @@ fn body_sources_are_read_one_chunk_at_a_time_and_released() {
     let bridge = HostBridge::default();
     let scope = bridge.begin(Limits::default()).unwrap();
     let (sender, body) = Body::channel(bytes::Bytes::new(), 1);
-    let id = bridge.open_body(body, None, "request body bytes").unwrap();
+    let id = bridge
+        .open_body(body, None, LimitKind::RequestBodyBytes)
+        .unwrap();
 
     let ticket = bridge.read_body(&id.to_string(), None).unwrap();
     // A second read of the same body waits for the first.
@@ -376,7 +378,9 @@ fn handles_name_one_kind_in_one_invocation() {
     let bridge = HostBridge::default();
     let scope = bridge.begin(Limits::default()).unwrap();
     let (sender, body) = Body::channel(bytes::Bytes::new(), 1);
-    let body = bridge.open_body(body, None, "request body bytes").unwrap();
+    let body = bridge
+        .open_body(body, None, LimitKind::RequestBodyBytes)
+        .unwrap();
     bridge.allow_upgrade().unwrap();
     let channel = bridge
         .dispatch_operation("websocket.upgrade", "null")
@@ -408,7 +412,9 @@ fn handles_name_one_kind_in_one_invocation() {
     bridge.cancel_body(&body.to_string()).unwrap();
     assert!(sender.is_closed());
     let (_sender, again) = Body::channel(bytes::Bytes::new(), 1);
-    let again = bridge.open_body(again, None, "request body bytes").unwrap();
+    let again = bridge
+        .open_body(again, None, LimitKind::RequestBodyBytes)
+        .unwrap();
     assert_ne!(again, body);
     assert!(matches!(
         bridge.read_body(&body.to_string(), None),
@@ -419,7 +425,9 @@ fn handles_name_one_kind_in_one_invocation() {
     // Nothing of an earlier invocation resolves in the next one.
     let _scope = bridge.begin(Limits::default()).unwrap();
     let (_sender, next) = Body::channel(bytes::Bytes::new(), 1);
-    let next = bridge.open_body(next, None, "request body bytes").unwrap();
+    let next = bridge
+        .open_body(next, None, LimitKind::RequestBodyBytes)
+        .unwrap();
     for stale in [body, again, channel] {
         assert_ne!(stale, next);
         assert!(matches!(
@@ -438,7 +446,9 @@ fn cancelling_a_body_source_drops_its_producer() {
     let bridge = HostBridge::default();
     let _scope = bridge.begin(Limits::default()).unwrap();
     let (sender, body) = Body::channel(bytes::Bytes::new(), 1);
-    let id = bridge.open_body(body, None, "request body bytes").unwrap();
+    let id = bridge
+        .open_body(body, None, LimitKind::RequestBodyBytes)
+        .unwrap();
     let ticket = bridge.read_body(&id.to_string(), None).unwrap();
     assert_eq!(read_completion(&bridge, &ticket), None);
 
@@ -455,7 +465,7 @@ fn body_sources_apply_their_budget_to_bytes_read() {
     let _scope = bridge.begin(Limits::default()).unwrap();
     let (sender, body) = Body::channel(bytes::Bytes::new(), 2);
     let id = bridge
-        .open_body(body, Some(4), "request body bytes")
+        .open_body(body, Some(4), LimitKind::RequestBodyBytes)
         .unwrap();
     sender.try_send(Ok(("abc".into(), false))).unwrap();
     sender.try_send(Ok(("de".into(), false))).unwrap();
@@ -474,7 +484,9 @@ fn a_whole_body_read_collects_the_rest_in_one_buffer() {
     let bridge = HostBridge::default();
     let _scope = bridge.begin(Limits::default()).unwrap();
     let (sender, body) = Body::channel(bytes::Bytes::new(), 1);
-    let id = bridge.open_body(body, None, "response body bytes").unwrap();
+    let id = bridge
+        .open_body(body, None, LimitKind::ResponseBodyBytes)
+        .unwrap();
 
     let ticket = bridge
         .read_body(&id.to_string(), Some(Whole::Bytes))
@@ -500,7 +512,7 @@ fn a_whole_body_read_collects_the_rest_in_one_buffer() {
 
     // An empty body reads as an empty buffer.
     let id = bridge
-        .open_body(Body::empty(), None, "response body bytes")
+        .open_body(Body::empty(), None, LimitKind::ResponseBodyBytes)
         .unwrap();
     let ticket = bridge
         .read_body(&id.to_string(), Some(Whole::Bytes))
@@ -515,7 +527,9 @@ fn a_whole_body_read_as_text_decodes_as_fetch_does() {
     let bridge = HostBridge::default();
     let _scope = bridge.begin(Limits::default()).unwrap();
     let (sender, body) = Body::channel(bytes::Bytes::new(), 2);
-    let id = bridge.open_body(body, None, "response body bytes").unwrap();
+    let id = bridge
+        .open_body(body, None, LimitKind::ResponseBodyBytes)
+        .unwrap();
     // The byte order mark goes, and a sequence split across chunks decodes
     // once the body is whole; invalid bytes become U+FFFD.
     sender
@@ -540,7 +554,7 @@ fn a_whole_body_read_keeps_the_budget_and_releases_on_cancel() {
     let _scope = bridge.begin(Limits::default()).unwrap();
     let (sender, body) = Body::channel(bytes::Bytes::new(), 2);
     let id = bridge
-        .open_body(body, Some(4), "response body bytes")
+        .open_body(body, Some(4), LimitKind::ResponseBodyBytes)
         .unwrap();
     sender.try_send(Ok(("abc".into(), false))).unwrap();
     sender.try_send(Ok(("de".into(), false))).unwrap();
@@ -553,7 +567,9 @@ fn a_whole_body_read_keeps_the_budget_and_releases_on_cancel() {
 
     // Cancelling drops the producer and the chunks collected so far.
     let (sender, body) = Body::channel(bytes::Bytes::new(), 1);
-    let id = bridge.open_body(body, None, "response body bytes").unwrap();
+    let id = bridge
+        .open_body(body, None, LimitKind::ResponseBodyBytes)
+        .unwrap();
     bridge
         .read_body(&id.to_string(), Some(Whole::Bytes))
         .unwrap();
@@ -601,7 +617,7 @@ fn background_work_is_counted_per_invocation_within_its_budget() {
     bridge.settle_background().unwrap();
     assert!(matches!(
         bridge.register_background(),
-        Err(Error::LimitExceeded("background tasks"))
+        Err(Error::LimitExceeded(LimitKind::BackgroundTasks))
     ));
     assert!(scope.has_background());
     bridge.settle_background().unwrap();

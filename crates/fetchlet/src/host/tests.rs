@@ -5,7 +5,7 @@ use std::time::Duration;
 use http::{Method, header};
 
 use super::*;
-use crate::{Body, Error, Limits, Request, Response};
+use crate::{Body, Error, LimitKind, Limits, Request, Response};
 
 fn request(url: &str) -> Request {
     http::Request::builder()
@@ -339,7 +339,10 @@ async fn fetch_redirect_algorithm_terminates_at_its_specification_limit() {
     let result = service
         .fetch(request("https://allowed.test/"), Limits::default())
         .await;
-    assert!(matches!(result, Err(Error::LimitExceeded("redirect hops"))));
+    assert!(matches!(
+        result,
+        Err(Error::LimitExceeded(LimitKind::Redirects))
+    ));
     assert_eq!(calls.load(Ordering::SeqCst), 21);
 }
 
@@ -626,7 +629,7 @@ async fn streamed_bodies_count_against_the_request_budget_as_they_are_read() {
                 limits
             )
             .await,
-        Err(Error::LimitExceeded("request body bytes"))
+        Err(Error::LimitExceeded(LimitKind::RequestBodyBytes))
     ));
 }
 

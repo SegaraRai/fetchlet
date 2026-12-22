@@ -5,7 +5,7 @@ use bytes::{Bytes, BytesMut};
 use http_body::Body as _;
 
 use crate::config::check_limit;
-use crate::{Body, Error, Result};
+use crate::{Body, Error, LimitKind, Result};
 
 /// A Rust body that JavaScript in the current invocation reads on demand.
 ///
@@ -16,7 +16,7 @@ pub(super) struct BodySource {
     body: Body,
     received: usize,
     limit: Option<usize>,
-    resource: &'static str,
+    resource: LimitKind,
     /// Chunks a whole-body read has taken so far.
     collected: Vec<Bytes>,
 }
@@ -27,7 +27,7 @@ pub(super) enum BodyRead {
 }
 
 impl BodySource {
-    pub fn new(body: Body, limit: Option<usize>, resource: &'static str) -> Self {
+    pub fn new(body: Body, limit: Option<usize>, resource: LimitKind) -> Self {
         Self {
             body,
             received: 0,

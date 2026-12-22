@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use super::handles::Handles;
 use crate::placed::{ByteLayout, Placed};
 use crate::wire::ByteStore;
-use crate::{Error, FunctionError, FunctionFuture, FunctionResponse, Result};
+use crate::{Error, FunctionError, FunctionFuture, FunctionResponse, LimitKind, Result};
 
 /// `function.call` and `function.start`: a method of a binding, with the
 /// arguments as `JSON.stringify` encoded them and their byte arrays beside.
@@ -125,7 +125,7 @@ fn encode(
 ) -> Result<Value> {
     let (value, bytes, channels) = response.into_parts();
     if result_bytes.is_some_and(|limit| json_len(&value) > limit) {
-        return Err(Error::LimitExceeded("bridge message bytes"));
+        return Err(Error::LimitExceeded(LimitKind::BridgeMessageBytes));
     }
     let bytes = bytes
         .into_iter()

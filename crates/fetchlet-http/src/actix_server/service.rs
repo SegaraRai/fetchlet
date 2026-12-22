@@ -174,7 +174,9 @@ impl ActixService {
             if let (Some(limit), Some(declared)) = (limit, declared)
                 && declared > limit as u64
             {
-                return Err(fetchlet::Error::LimitExceeded("request body bytes").into());
+                return Err(
+                    fetchlet::Error::LimitExceeded(fetchlet::LimitKind::RequestBodyBytes).into(),
+                );
             }
             fetchlet::Body::from(collect(payload, limit).await?)
         };

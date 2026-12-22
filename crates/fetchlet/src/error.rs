@@ -1,5 +1,8 @@
+use crate::LimitKind;
+
 /// Failures at the Rust/JavaScript execution and host-service boundaries.
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum Error {
     #[error("invalid configuration: {0}")]
     Configuration(String),
@@ -8,7 +11,7 @@ pub enum Error {
     #[error("host operation is not permitted")]
     PermissionDenied,
     #[error("resource limit exceeded: {0}")]
-    LimitExceeded(&'static str),
+    LimitExceeded(LimitKind),
     #[error("invocation is closed")]
     InvocationClosed,
     #[error("invocation deadline exceeded")]
@@ -92,7 +95,7 @@ impl From<fetchlet_web::Error> for Error {
     fn from(error: fetchlet_web::Error) -> Self {
         match error {
             fetchlet_web::Error::InvalidRequest(message) => Self::InvalidRequest(message),
-            fetchlet_web::Error::LimitExceeded(resource) => Self::LimitExceeded(resource),
+            fetchlet_web::Error::LimitExceeded(kind) => Self::LimitExceeded(kind.into()),
             fetchlet_web::Error::UnknownOperation => Self::PermissionDenied,
             fetchlet_web::Error::NoInvocation => Self::InvocationClosed,
             fetchlet_web::Error::Unavailable(facility) => Self::Transport(facility.into()),
@@ -109,7 +112,7 @@ mod tests {
             Error::Configuration("secret path /etc/app".into()),
             Error::InvalidRequest("secret header value".into()),
             Error::PermissionDenied,
-            Error::LimitExceeded("request body bytes"),
+            Error::LimitExceeded(LimitKind::RequestBodyBytes),
             Error::InvocationClosed,
             Error::DeadlineExceeded,
             Error::InstanceUnavailable,
@@ -149,7 +152,7 @@ mod tests {
     #[test]
     fn rust_messages_keep_the_details() {
         assert_eq!(
-            Error::LimitExceeded("URL bytes").to_string(),
+            Error::LimitExceeded(LimitKind::UrlBytes).to_string(),
             "resource limit exceeded: URL bytes"
         );
         assert_eq!(
@@ -167,8 +170,8 @@ mod tests {
             Error::InvalidRequest(message) if message == "x"
         ));
         assert!(matches!(
-            Error::from(Web::LimitExceeded("digest bytes")),
-            Error::LimitExceeded("digest bytes")
+            Error::from(Web::LimitExceeded(fetchlet_web::LimitKind::DigestBytes)),
+            Error::LimitExceeded(LimitKind::DigestBytes)
         ));
         assert!(matches!(
             Error::from(Web::UnknownOperation),

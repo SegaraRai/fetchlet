@@ -1,3 +1,5 @@
+use crate::LimitKind;
+
 /// A failed Web API operation. Embedders map each kind onto their own
 /// guest-visible error codes.
 #[derive(Debug, thiserror::Error)]
@@ -8,7 +10,7 @@ pub enum Error {
     /// A caller budget in [`WebLimits`](crate::WebLimits) or a limit of the
     /// specification was exceeded.
     #[error("resource limit exceeded: {0}")]
-    LimitExceeded(&'static str),
+    LimitExceeded(LimitKind),
     /// The operation does not exist in this build.
     #[error("unknown Web API operation")]
     UnknownOperation,

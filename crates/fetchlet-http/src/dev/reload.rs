@@ -40,6 +40,7 @@ impl<S> Generation<S> {
 /// A failure while loading a new build. The previous generation keeps
 /// serving.
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum ReloadError {
     #[error(transparent)]
     Artifact(#[from] ArtifactError),

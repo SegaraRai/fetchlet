@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use crate::{Error, Result};
+use crate::{Error, LimitKind, Result};
 
 /// Resource budgets selected by the embedding application.
 ///
@@ -18,7 +18,7 @@ pub struct Limits {
     /// invocation has a deadline. A caller budget: it keeps one script from
     /// holding an instance's thread, such as a busy loop in a held
     /// connection's message handler. Exceeding it fails the evaluation with
-    /// `LimitExceeded("engine busy time")` and retires the instance.
+    /// `LimitExceeded(LimitKind::BusyTimeout)` and retires the instance.
     pub busy_timeout: Option<Duration>,
     /// Duration of the module's evaluation when an instance is built. A
     /// caller budget; exceeding it fails the build with `DeadlineExceeded`.
@@ -29,8 +29,8 @@ pub struct Limits {
     /// least `MIN_V8_HEAP_LIMIT_BYTES` (16 MiB), and
     /// `ArrayBuffer` storage too unless `V8Options::array_buffer_limit_bytes`
     /// sets its own. Reaching it fails the call with
-    /// `LimitExceeded("engine heap")` and retires the instance. Boa has no
-    /// heap limit, so building an App on Boa with it fails with
+    /// `LimitExceeded(LimitKind::HeapBytes)` and retires the instance. Boa
+    /// has no heap limit, so building an App on Boa with it fails with
     /// `Error::Configuration`; bound a Boa deployment with a process
     /// boundary instead.
     pub heap_bytes: Option<usize>,
@@ -143,7 +143,7 @@ impl Limits {
 pub(crate) fn check_limit(
     limit: Option<usize>,
     observed: usize,
-    resource: &'static str,
+    resource: LimitKind,
 ) -> Result<()> {
     if limit.is_some_and(|limit| observed > limit) {
         return Err(Error::LimitExceeded(resource));
@@ -158,13 +158,13 @@ mod tests {
 
     #[test]
     fn a_limit_allows_its_own_value_and_refuses_more() {
-        assert!(check_limit(Some(10), 10, "bytes").is_ok());
-        assert!(check_limit(Some(0), 0, "bytes").is_ok());
+        assert!(check_limit(Some(10), 10, LimitKind::UrlBytes).is_ok());
+        assert!(check_limit(Some(0), 0, LimitKind::UrlBytes).is_ok());
         assert!(matches!(
-            check_limit(Some(10), 11, "request body bytes"),
-            Err(Error::LimitExceeded("request body bytes"))
+            check_limit(Some(10), 11, LimitKind::RequestBodyBytes),
+            Err(Error::LimitExceeded(LimitKind::RequestBodyBytes))
         ));
-        assert!(check_limit(None, usize::MAX, "bytes").is_ok());
+        assert!(check_limit(None, usize::MAX, LimitKind::UrlBytes).is_ok());
     }
 
     #[test]

@@ -20,7 +20,7 @@ use brotli::enc::encode::{
 use brotli::{BrotliDecompressStream, BrotliResult, BrotliState};
 use flate2::{Compress, Compression, Crc, Decompress, FlushCompress, FlushDecompress, Status};
 
-use crate::{Error, Result};
+use crate::{Error, LimitKind, Result};
 
 /// The largest piece one read returns. It sets the transfer granularity of
 /// the byte store, not a budget: a stream's output is unbounded except by
@@ -336,7 +336,7 @@ impl Codec {
         if decompressing {
             self.produced += self.output.len() - before;
             if self.limit.is_some_and(|limit| self.produced > limit) {
-                return Err(Error::LimitExceeded("decompressed bytes"));
+                return Err(Error::LimitExceeded(LimitKind::DecompressedBytes));
             }
             if !progressed && self.finishing && !self.done {
                 return Err(invalid("the compressed stream ended early"));
@@ -618,7 +618,10 @@ mod tests {
             &[&compressed],
         )
         .unwrap_err();
-        assert!(matches!(error, Error::LimitExceeded("decompressed bytes")));
+        assert!(matches!(
+            error,
+            Error::LimitExceeded(LimitKind::DecompressedBytes)
+        ));
     }
 
     #[test]

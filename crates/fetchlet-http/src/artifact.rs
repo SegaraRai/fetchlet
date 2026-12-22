@@ -121,6 +121,7 @@ struct Intl {
 
 /// A failure to read an artifact.
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum ArtifactError {
     #[error("could not read {path}: {source}")]
     Read { path: PathBuf, source: io::Error },

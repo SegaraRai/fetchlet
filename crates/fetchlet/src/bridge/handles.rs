@@ -1,6 +1,6 @@
 use super::body_source::BodySource;
 use super::channels::OpenChannel;
-use crate::{Error, Result};
+use crate::{Error, LimitKind, Result};
 
 /// Bits of a handle that index its slot. A handle packs a slot and that
 /// slot's generation below 2^53, which a JavaScript number carries exactly;
@@ -51,7 +51,7 @@ impl Handles {
                 });
                 self.slots.len() - 1
             }
-            None => return Err(Error::LimitExceeded("open handles")),
+            None => return Err(Error::LimitExceeded(LimitKind::HostHandles)),
         };
         if matches!(resource, Resource::Channel(_)) {
             self.channels += 1;
@@ -152,7 +152,11 @@ mod tests {
     use crate::Body;
 
     fn body() -> Resource {
-        Resource::Body(BodySource::new(Body::empty(), None, "request body bytes"))
+        Resource::Body(BodySource::new(
+            Body::empty(),
+            None,
+            LimitKind::RequestBodyBytes,
+        ))
     }
 
     #[test]

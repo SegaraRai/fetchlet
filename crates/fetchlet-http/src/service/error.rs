@@ -10,6 +10,7 @@ pub type BoxError = Box<dyn StdError + Send + Sync>;
 
 /// Conversion and execution failures available to the Rust error callback.
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum Error {
     #[error("public origin must be an HTTP(S) scheme and authority")]
     InvalidOrigin,
@@ -48,10 +49,12 @@ impl Error {
                 | fetchlet::Error::InstanceLost(_) => StatusCode::SERVICE_UNAVAILABLE,
                 fetchlet::Error::InvalidRequest(_) => StatusCode::BAD_REQUEST,
                 fetchlet::Error::PermissionDenied => StatusCode::FORBIDDEN,
-                fetchlet::Error::LimitExceeded("request body bytes") => {
+                fetchlet::Error::LimitExceeded(fetchlet::LimitKind::RequestBodyBytes) => {
                     StatusCode::PAYLOAD_TOO_LARGE
                 }
-                fetchlet::Error::LimitExceeded("URL bytes") => StatusCode::URI_TOO_LONG,
+                fetchlet::Error::LimitExceeded(fetchlet::LimitKind::UrlBytes) => {
+                    StatusCode::URI_TOO_LONG
+                }
                 _ => StatusCode::INTERNAL_SERVER_ERROR,
             },
         }
@@ -158,15 +161,15 @@ mod tests {
             ),
             (Execution::PermissionDenied, StatusCode::FORBIDDEN),
             (
-                Execution::LimitExceeded("request body bytes"),
+                Execution::LimitExceeded(fetchlet::LimitKind::RequestBodyBytes),
                 StatusCode::PAYLOAD_TOO_LARGE,
             ),
             (
-                Execution::LimitExceeded("URL bytes"),
+                Execution::LimitExceeded(fetchlet::LimitKind::UrlBytes),
                 StatusCode::URI_TOO_LONG,
             ),
             (
-                Execution::LimitExceeded("header bytes"),
+                Execution::LimitExceeded(fetchlet::LimitKind::HeaderBytes),
                 StatusCode::INTERNAL_SERVER_ERROR,
             ),
             (

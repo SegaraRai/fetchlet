@@ -20,7 +20,7 @@ use crate::bridge::{Clock, GuestLink, encode_reply, fetch_limits_reply};
 use crate::config::check_limit;
 use crate::execution::WakeSignal;
 use crate::wire::{GUEST_HANDLES_END, GUEST_HANDLES_START};
-use crate::{Error, Instance, Limits, Module, Result};
+use crate::{Error, Instance, LimitKind, Limits, Module, Result};
 
 /// The first argument that starts an executable as an isolated instance.
 pub(crate) const CHILD_ARGUMENT: &str = "--fetchlet-isolated-instance";
@@ -266,7 +266,7 @@ impl RemoteLink {
         if let Err(error) = check_limit(
             self.limits.bridge_message_bytes,
             input.len(),
-            "bridge message bytes",
+            LimitKind::BridgeMessageBytes,
         ) {
             return Some(encode_reply(Err(error)).to_string());
         }
@@ -282,11 +282,11 @@ impl RemoteLink {
         check_limit(
             self.limits.bridge_message_bytes,
             bytes.len(),
-            "bridge message bytes",
+            LimitKind::BridgeMessageBytes,
         )?;
         let handle = self.next_handle.fetch_add(1, Ordering::Relaxed);
         if handle >= GUEST_HANDLES_END {
-            return Err(Error::LimitExceeded("byte handles"));
+            return Err(Error::LimitExceeded(LimitKind::HostHandles));
         }
         let frame = Frame::PutBytes {
             handle,

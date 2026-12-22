@@ -21,8 +21,8 @@ pub struct V8Options {
     /// V8 allocates resizable buffers and WebAssembly memory itself. That
     /// memory, together with the bytes the host passes in, has a second
     /// budget of the same size, which V8 lets fetchlet check only now and
-    /// then: past it the call fails with `LimitExceeded("engine heap")` and
-    /// the instance retires, but it may first exceed the budget by about
+    /// then: past it the call fails with
+    /// `LimitExceeded(LimitKind::HeapBytes)` and the instance retires, but it may first exceed the budget by about
     /// 64 MiB and by one allocation of any size. Growable
     /// `SharedArrayBuffer`s, which V8 does not report, throw a `RangeError`.
     /// Where memory needs a strict bound, use process isolation with
@@ -30,7 +30,7 @@ pub struct V8Options {
     ///
     /// The managed heap itself is bounded by `Limits::heap_bytes`, at least
     /// [`MIN_V8_HEAP_LIMIT_BYTES`]. Near it the isolate is stopped, the call
-    /// fails with `LimitExceeded("engine heap")` and the instance retires;
+    /// fails with `LimitExceeded(LimitKind::HeapBytes)` and the instance retires;
     /// the isolate may briefly use a quarter more, at least 8 MiB, to
     /// unwind. Without it V8 keeps its own limit, whose exhaustion ends the
     /// process.

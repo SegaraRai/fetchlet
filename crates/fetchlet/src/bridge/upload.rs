@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 
 use crate::config::check_limit;
 use crate::execution::WakeSignal;
-use crate::{Body, Error, Result};
+use crate::{Body, Error, LimitKind, Result};
 
 /// What JavaScript writes to an upload: its next chunk, its end, or a
 /// failure of its stream.
@@ -56,7 +56,7 @@ impl Failure {
     fn error(self) -> Error {
         match self {
             Self::Stream => Error::Transport("the request body stream failed".into()),
-            Self::Chunks => Error::LimitExceeded("request body chunks"),
+            Self::Chunks => Error::LimitExceeded(LimitKind::RequestBodyChunks),
             Self::Closed => Error::InvocationClosed,
         }
     }
@@ -203,7 +203,7 @@ impl Uploads {
             Ok(Value::Null)
         } else if let Some(chunk) = chunk {
             shared.chunks += 1;
-            match check_limit(chunk_limit, shared.chunks, "request body chunks") {
+            match check_limit(chunk_limit, shared.chunks, LimitKind::RequestBodyChunks) {
                 Ok(()) => {
                     shared.chunk = Some(chunk);
                     Ok(Value::Null)

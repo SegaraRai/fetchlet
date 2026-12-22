@@ -2,7 +2,7 @@ use http::Method;
 
 use super::codec::headers_from_wire;
 use super::*;
-use crate::{Body, Error, Limits};
+use crate::{Body, Error, LimitKind, Limits};
 
 #[test]
 fn binary_response_and_repeated_cookies_survive_conversion() {
@@ -130,7 +130,7 @@ async fn a_streaming_request_body_is_collected_within_the_request_budget() {
 
     assert!(matches!(
         WireRequest::from_http(request, &limits, &mut InlineBytes).await,
-        Err(Error::LimitExceeded("request body bytes"))
+        Err(Error::LimitExceeded(LimitKind::RequestBodyBytes))
     ));
 }
 
@@ -146,7 +146,7 @@ async fn request_url_budget_applies_in_both_directions() {
         .unwrap();
     assert!(matches!(
         WireRequest::from_http(request, &limits, &mut InlineBytes).await,
-        Err(Error::LimitExceeded("URL bytes"))
+        Err(Error::LimitExceeded(LimitKind::UrlBytes))
     ));
 
     let wire = WireRequest {
@@ -158,7 +158,7 @@ async fn request_url_budget_applies_in_both_directions() {
     };
     assert!(matches!(
         wire.into_http(&limits, &mut InlineBytes),
-        Err(Error::LimitExceeded("URL bytes"))
+        Err(Error::LimitExceeded(LimitKind::UrlBytes))
     ));
 }
 
@@ -284,7 +284,7 @@ async fn header_budgets_count_names_and_values_in_both_directions() {
     wire.headers = vec![("abcd".into(), "12345".into())];
     assert!(matches!(
         wire.into_http(&limits, &mut InlineBytes),
-        Err(Error::LimitExceeded("header bytes"))
+        Err(Error::LimitExceeded(LimitKind::HeaderBytes))
     ));
 
     let mut request = http_request("GET", b"");
@@ -293,7 +293,7 @@ async fn header_budgets_count_names_and_values_in_both_directions() {
         .insert("abcd", http::HeaderValue::from_static("12345"));
     assert!(matches!(
         WireRequest::from_http(request, &limits, &mut InlineBytes).await,
-        Err(Error::LimitExceeded("header bytes"))
+        Err(Error::LimitExceeded(LimitKind::HeaderBytes))
     ));
 }
 
@@ -330,13 +330,13 @@ fn response_body_budget_applies_in_both_directions() {
     };
     assert!(matches!(
         wire.into_http(&limits, &mut InlineBytes),
-        Err(Error::LimitExceeded("response body bytes"))
+        Err(Error::LimitExceeded(LimitKind::ResponseBodyBytes))
     ));
 
     let response = crate::Response::new(Body::from(bytes::Bytes::from_static(b"abc")));
     assert!(matches!(
         WireResponse::from_http(response, &limits, &mut InlineBytes),
-        Err(Error::LimitExceeded("response body bytes"))
+        Err(Error::LimitExceeded(LimitKind::ResponseBodyBytes))
     ));
 }
 

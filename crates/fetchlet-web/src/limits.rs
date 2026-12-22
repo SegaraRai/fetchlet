@@ -1,4 +1,35 @@
+use std::fmt;
+
 use crate::{Error, Result};
+
+/// The bound that [`Error::LimitExceeded`] reports: the [`WebLimits`] field
+/// of the same name, or a limit of the specification.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum LimitKind {
+    DigestBytes,
+    /// Bytes of one `crypto.getRandomValues` call, 65,536 by the Web
+    /// Cryptography specification.
+    RandomBytes,
+    RsaModulusBits,
+    Pbkdf2Iterations,
+    ScryptMemoryBytes,
+    CompressionStreams,
+    DecompressedBytes,
+}
+
+impl fmt::Display for LimitKind {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(match self {
+            Self::DigestBytes => "digest bytes",
+            Self::RandomBytes => "random bytes",
+            Self::RsaModulusBits => "RSA modulus bits",
+            Self::Pbkdf2Iterations => "PBKDF2 iterations",
+            Self::ScryptMemoryBytes => "scrypt memory bytes",
+            Self::CompressionStreams => "compression streams",
+            Self::DecompressedBytes => "decompressed bytes",
+        })
+    }
+}
 
 /// Caller budgets for Web API operations. Each is unlimited when `None`;
 /// the embedder owns the values and documents them with its other limits.
@@ -30,7 +61,7 @@ pub struct WebLimits {
 pub(crate) fn check_limit(
     limit: Option<usize>,
     observed: usize,
-    resource: &'static str,
+    resource: LimitKind,
 ) -> Result<()> {
     if limit.is_some_and(|limit| observed > limit) {
         return Err(Error::LimitExceeded(resource));

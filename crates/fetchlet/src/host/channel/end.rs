@@ -10,7 +10,7 @@ use tokio::sync::{AcquireError, OwnedSemaphorePermit, Semaphore, mpsc};
 
 use super::{CloseFrame, Message};
 use crate::config::check_limit;
-use crate::{Error, Limits, Result};
+use crate::{Error, LimitKind, Limits, Result};
 
 /// What one end of a channel receives: a message, a socket's signal, or the
 /// close that ends it.
@@ -134,7 +134,7 @@ impl ChannelEnd {
         check_limit(
             self.budgets.message_bytes,
             message.len(),
-            "channel message bytes",
+            LimitKind::ChannelMessageBytes,
         )?;
         let room = self.credit.as_ref().map(|credit| {
             let cost = self.budgets.cost(message.len());
@@ -342,11 +342,23 @@ impl GuestEnd {
             return Err(Refused::Closed);
         }
         let len = message.len();
-        if check_limit(self.budgets.message_bytes, len, "channel message bytes").is_err() {
+        if check_limit(
+            self.budgets.message_bytes,
+            len,
+            LimitKind::ChannelMessageBytes,
+        )
+        .is_err()
+        {
             return Err(Refused::TooBig);
         }
         let buffered = self.buffered.load(Ordering::Acquire).saturating_add(len);
-        if check_limit(self.budgets.buffer_bytes, buffered, "channel buffer bytes").is_err() {
+        if check_limit(
+            self.budgets.buffer_bytes,
+            buffered,
+            LimitKind::ChannelBufferBytes,
+        )
+        .is_err()
+        {
             return Err(Refused::TooBig);
         }
         self.buffered.fetch_add(len, Ordering::AcqRel);

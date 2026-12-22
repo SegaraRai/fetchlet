@@ -4,7 +4,7 @@ use bytes::Bytes;
 use serde_json::{Value, json};
 
 use crate::limits::check_limit;
-use crate::{ByteHandles, Error, Invocation, WebLimits};
+use crate::{ByteHandles, Error, Invocation, LimitKind, WebLimits};
 
 use super::codec::{Codec, Format};
 
@@ -42,7 +42,7 @@ pub(crate) fn dispatch<B: ByteHandles>(
         check_limit(
             limits.compression_streams,
             codecs.open.len() + 1,
-            "compression streams",
+            LimitKind::CompressionStreams,
         )?;
         let codec = if decompress {
             Codec::decompressor(format, limits.decompressed_bytes)

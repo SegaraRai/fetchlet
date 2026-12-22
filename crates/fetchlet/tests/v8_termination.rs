@@ -9,7 +9,7 @@
 
 use std::time::{Duration, Instant};
 
-use fetchlet::{App, Backend, Error, Limits, Module, Requirements, V8Options};
+use fetchlet::{App, Backend, Error, LimitKind, Limits, Module, Requirements, V8Options};
 
 const SOURCE: &str = r#"
 globalThis.fetchletExports = {
@@ -49,7 +49,7 @@ async fn the_busy_timeout_stops_allocating_loops() -> anyhow::Result<()> {
         .build()?;
         let started = Instant::now();
         let error = app.call_json(export, &[]).await.unwrap_err();
-        if !matches!(error, Error::LimitExceeded("engine busy time")) {
+        if !matches!(error, Error::LimitExceeded(LimitKind::BusyTimeout)) {
             // Dropping the App would join a worker that never stops.
             std::mem::forget(app);
             panic!("{export}: {error:?} after {:?}", started.elapsed());

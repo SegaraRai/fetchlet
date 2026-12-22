@@ -23,7 +23,7 @@ mod url_pattern;
 
 pub use dispatch::{ByteHandles, Invocation, capabilities, dispatch};
 pub use error::{Error, Result};
-pub use limits::WebLimits;
+pub use limits::{LimitKind, WebLimits};
 pub use protocol::PROTOCOL_VERSION;
 pub use state::WebState;
 

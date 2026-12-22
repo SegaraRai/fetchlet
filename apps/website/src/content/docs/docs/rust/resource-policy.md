@@ -45,13 +45,14 @@ QuickJS and V8.
 
 ### Enforcement notes
 
+- **Which limit was exceeded:** `Error::LimitExceeded` holds a `LimitKind`, whose
+  variants are named after the `Limits` fields above. A host service reports a
+  bound of its own as `LimitKind::Service("name")`.
 - **Timeouts and preemption:** QuickJS and V8 interrupt non-yielding JS loops
-  and retire the instance (`DeadlineExceeded` or `LimitExceeded("engine busy
-  time")`). On V8, enable `V8Options::reliable_termination` if running untrusted
-  allocating loops. Boa checks deadlines at promise jobs and host calls; use
-  `BoaOptions::loop_iteration_limit` or
-  [Process isolation](/docs/rust/fetchlet#process-isolation) for hard
-  preemption.
+  and retire the instance (`DeadlineExceeded` or `LimitExceeded(LimitKind::BusyTimeout)`).
+  On V8, enable `V8Options::reliable_termination` if running untrusted allocating loops.
+  Boa checks deadlines at promise jobs and host calls; use `BoaOptions::loop_iteration_limit`
+  or [Process isolation](/docs/rust/fetchlet#process-isolation) for hard preemption.
 - **Channels and WebSockets:** a JS message exceeding `channel_message_bytes` or
   `channel_buffer_bytes` closes the channel with `1009`; an expired connection
   budget closes with `1001`. Stream views automatically chunk writes within

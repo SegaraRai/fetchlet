@@ -1,7 +1,7 @@
 #![cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
 
 //! An instance that reaches its heap limit stops with
-//! `LimitExceeded("engine heap")`, the process survives, and the instance
+//! `LimitExceeded(LimitKind::HeapBytes)`, the process survives, and the instance
 //! retires. `Limits::heap_bytes` is the budget: QuickJS counts its
 //! allocations against it; V8 stops its isolate near it and refuses
 //! `ArrayBuffer` storage past `array_buffer_limit_bytes`. An engine that
@@ -12,7 +12,7 @@ use std::num::NonZeroUsize;
 
 use serde_json::json;
 
-use fetchlet::{App, Backend, Error, Instances, Limits, Module, WorkerOptions};
+use fetchlet::{App, Backend, Error, Instances, LimitKind, Limits, Module, WorkerOptions};
 
 const SOURCE: &str = include_str!("fixtures/heap.js");
 
@@ -57,7 +57,7 @@ async fn the_heap_limit_stops_javascript_and_retires_the_instance() -> anyhow::R
             assert_eq!(app.call_json("ready", &[]).await?, json!("ready"));
             let error = app.call_json(export, &[]).await.unwrap_err();
             assert!(
-                matches!(error, Error::LimitExceeded("engine heap")),
+                matches!(error, Error::LimitExceeded(LimitKind::HeapBytes)),
                 "{backend:?} {export}: {error:?}"
             );
             assert!(!app.is_reusable(), "{backend:?} {export}");
@@ -79,7 +79,7 @@ async fn the_heap_limit_stops_the_module() -> anyhow::Result<()> {
     for (backend, limits) in backends() {
         let error = build(backend, &limits, &greedy).err();
         assert!(
-            matches!(error, Some(Error::LimitExceeded("engine heap"))),
+            matches!(error, Some(Error::LimitExceeded(LimitKind::HeapBytes))),
             "{backend:?}: {error:?}"
         );
     }
@@ -98,7 +98,7 @@ async fn a_pool_replaces_an_instance_that_reached_its_heap_limit() -> anyhow::Re
             .await?;
         let error = handle.call_json("grow", &[]).await.unwrap_err();
         assert!(
-            matches!(error, Error::LimitExceeded("engine heap")),
+            matches!(error, Error::LimitExceeded(LimitKind::HeapBytes)),
             "{backend:?}: {error:?}"
         );
         assert_eq!(handle.call_json("ready", &[]).await?, json!("ready"));
@@ -153,7 +153,7 @@ async fn memory_v8_allocates_itself_counts_against_the_buffer_budget() -> anyhow
             assert!(app.is_reusable(), "{backend:?} {kind}");
             let error = app.call_json("hold", &args).await.unwrap_err();
             assert!(
-                matches!(error, Error::LimitExceeded("engine heap")),
+                matches!(error, Error::LimitExceeded(LimitKind::HeapBytes)),
                 "{backend:?} {kind}: {error:?}"
             );
             assert!(!app.is_reusable(), "{backend:?} {kind}");

@@ -14,7 +14,8 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use fetchlet::{
-    App, Backend, Error, Functions, HostServices, Instances, Limits, Module, WorkerOptions,
+    App, Backend, Error, Functions, HostServices, Instances, LimitKind, Limits, Module,
+    WorkerOptions,
 };
 
 const SOURCE: &str = include_str!("fixtures/interrupts.js");
@@ -141,7 +142,7 @@ async fn the_busy_timeout_stops_javascript_without_a_deadline() -> anyhow::Resul
             if stops(&backend, *engines) {
                 let app = build(backend, SOURCE, limits.clone())?;
                 let busy =
-                    |error: &Error| matches!(error, Error::LimitExceeded("engine busy time"));
+                    |error: &Error| matches!(error, Error::LimitExceeded(LimitKind::BusyTimeout));
                 assert_stops(app, export, busy, &name).await?;
             }
         }
@@ -222,7 +223,7 @@ async fn a_pool_replaces_a_stopped_instance() -> anyhow::Result<()> {
             .await?;
         let error = handle.call_json("microtasks", &[]).await.unwrap_err();
         assert!(
-            matches!(error, Error::LimitExceeded("engine busy time")),
+            matches!(error, Error::LimitExceeded(LimitKind::BusyTimeout)),
             "{backend:?}: {error:?}"
         );
         assert_eq!(handle.call_json("ready", &[]).await?, json!("ready"));

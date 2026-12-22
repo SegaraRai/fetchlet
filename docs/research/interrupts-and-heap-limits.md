@@ -5,7 +5,7 @@ The invocation deadline, `Limits::busy_timeout` and
 V8, and retire the instance. Boa stops it at its next promise job or host
 call, and `BoaOptions::loop_iteration_limit` bounds loops by count;
 JavaScript that does neither runs on. QuickJS and V8 stop an instance that
-reaches its heap limit with `LimitExceeded("engine heap")`; Boa has no heap
+reaches its heap limit with `LimitExceeded(LimitKind::HeapBytes)`; Boa has no heap
 limit. This document
 records what each engine provides, as of the versions in `Cargo.lock`, and
 designs enforcement on top of it: stopping non-yielding JavaScript at the
@@ -88,8 +88,8 @@ struct InterruptState {
 
 An engine error is classified by the recorded reason, not by its message:
 `Error::DeadlineExceeded` for the deadline and for startup, and
-`Error::LimitExceeded("engine busy time")` for the busy budget. The heap
-limits will add `Error::LimitExceeded("engine heap")`. A stop whose reason
+`Error::LimitExceeded(LimitKind::BusyTimeout)` for the busy budget. The heap
+limits will add `Error::LimitExceeded(LimitKind::HeapBytes)`. A stop whose reason
 is recorded always retires the instance, even when the evaluation finished
 before the engine noticed it.
 
@@ -277,7 +277,7 @@ Two defects turned up:
 - A V8 heap limit of 7 MiB or less aborted the process with V8's
   `Fatal JavaScript out of memory` while `JsRuntime::new` built the
   isolate, before the near-heap-limit callback that turns exhaustion into
-  `LimitExceeded("engine heap")` is installed; 8 MiB failed the build
+  `LimitExceeded(LimitKind::HeapBytes)` is installed; 8 MiB failed the build
   cleanly. `V8Options` now refuses less than `MIN_V8_HEAP_LIMIT_BYTES`,
   16 MiB, with `Error::Configuration`, leaving room for V8 versions whose
   bootstrap needs more.
@@ -360,7 +360,7 @@ failed startup and the fuzz action.
   caught.
 - `function f() { queueMicrotask(f) } f()` stops at the deadline.
 - With no timeout and `busy_timeout` set, a busy loop fails with
-  `LimitExceeded("engine busy time")`. A call that yields often and
+  `LimitExceeded(LimitKind::BusyTimeout)`. A call that yields often and
   outlasts `busy_timeout` in total succeeds.
 - A busy loop in a held connection's message handler stops after
   `busy_timeout`.
@@ -368,7 +368,7 @@ failed startup and the fuzz action.
   `DeadlineExceeded` after `startup_timeout`, and a pool reports the failed
   instance.
 - Growing an array of arrays until the limit fails with
-  `LimitExceeded("engine heap")` on QuickJS and V8, and the process
+  `LimitExceeded(LimitKind::HeapBytes)` on QuickJS and V8, and the process
   survives. A script that catches QuickJS's out-of-memory error and
   continues still stops, and its instance retires.
 - An `ArrayBuffer` over V8's array buffer budget throws a `RangeError` that

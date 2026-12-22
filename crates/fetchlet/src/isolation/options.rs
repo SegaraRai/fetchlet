@@ -26,9 +26,8 @@ pub struct ProcessOptions {
     /// include the engine features of this build.
     pub program: Program,
     /// Caller budget for the child's whole memory: engine heap, compiled
-    /// code and stacks. Reaching it
-    /// fails the call with `LimitExceeded("process memory")` and retires the
-    /// instance. None leaves the child unbounded beyond `Limits::heap_bytes`.
+    /// code and stacks. Reaching it fails the call with
+    /// `LimitExceeded(LimitKind::ProcessMemory)` and retires the instance. None leaves the child unbounded beyond `Limits::heap_bytes`.
     ///
     /// On Windows a Job Object bounds the committed memory. On Linux the
     /// child limits its data segment (`RLIMIT_DATA`: heap, anonymous

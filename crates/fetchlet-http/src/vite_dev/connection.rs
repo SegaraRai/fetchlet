@@ -36,6 +36,7 @@ const ARTIFACT_PATH: &str = "/@fetchlet/artifact/";
 
 /// A failure to reach the Vite dev server or to read what it served.
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum ViteDevError {
     /// The URL is not an `http` origin.
     #[error("the Vite dev server URL {0} is not an http origin")]

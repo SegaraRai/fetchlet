@@ -20,7 +20,7 @@ use crate::reentry;
 use crate::wire::{BodyTransfer, BridgeBytes, ByteStore, WireBytes, WireRequest, WireResponse};
 use crate::{
     Body, ChannelEnd, ChannelRequest, CloseFrame, ConsoleLevel, Context, Error, FunctionRequest,
-    HostServices, Limits, Response, Result, SecureTransport, SocketAddress,
+    HostServices, LimitKind, Limits, Response, Result, SecureTransport, SocketAddress,
 };
 
 struct PendingFetch {
@@ -121,7 +121,7 @@ impl InvocationState {
         self.next_ticket = self
             .next_ticket
             .checked_add(1)
-            .ok_or(Error::LimitExceeded("host operation tickets"))?;
+            .ok_or(Error::LimitExceeded(LimitKind::HostHandles))?;
         Ok(format!("{}:{}", self.generation, self.next_ticket))
     }
 
@@ -156,7 +156,7 @@ impl BridgeBytes for InvocationBytes<'_> {
         &mut self,
         body: Body,
         limit: Option<usize>,
-        resource: &'static str,
+        resource: LimitKind,
     ) -> Result<BodyTransfer> {
         if body.is_buffered() {
             return Ok(BodyTransfer::Collect(body));
@@ -394,7 +394,7 @@ impl HostBridge {
         state.generation = state
             .generation
             .checked_add(1)
-            .ok_or(Error::LimitExceeded("invocation IDs"))?;
+            .ok_or(Error::LimitExceeded(LimitKind::HostHandles))?;
 
         let generation = state.generation;
         let handles = std::mem::take(&mut state.handles);
@@ -445,7 +445,7 @@ impl HostBridge {
         check_limit(
             invocation.limits.bridge_message_bytes,
             bytes.len(),
-            "bridge message bytes",
+            LimitKind::BridgeMessageBytes,
         )?;
         invocation.bytes.put_guest(Bytes::copy_from_slice(bytes))
     }
@@ -461,7 +461,7 @@ impl HostBridge {
         check_limit(
             invocation.limits.bridge_message_bytes,
             bytes.len(),
-            "bridge message bytes",
+            LimitKind::BridgeMessageBytes,
         )?;
         invocation.bytes.put_guest_at(handle, bytes)
     }
@@ -496,12 +496,7 @@ impl HostBridge {
 
     /// Let JavaScript in the current invocation read `body` on demand.
     #[cfg(any(test, feature = "fuzzing"))]
-    pub fn open_body(
-        &self,
-        body: Body,
-        limit: Option<usize>,
-        resource: &'static str,
-    ) -> Result<u64> {
+    pub fn open_body(&self, body: Body, limit: Option<usize>, resource: LimitKind) -> Result<u64> {
         let mut state = self.lock_state()?;
         let invocation = state.invocation.as_mut().ok_or(Error::InvocationClosed)?;
         invocation
@@ -527,7 +522,7 @@ impl HostBridge {
         check_limit(
             limits.bridge_message_bytes,
             input.len(),
-            "bridge message bytes",
+            LimitKind::BridgeMessageBytes,
         )?;
 
         #[cfg(fetchlet_web)]
@@ -664,8 +659,12 @@ impl HostBridge {
         let started = invocation
             .started_fetches
             .checked_add(1)
-            .ok_or(Error::LimitExceeded("subrequest counter"))?;
-        check_limit(invocation.limits.subrequests, started, "subrequests")?;
+            .ok_or(Error::LimitExceeded(LimitKind::Subrequests))?;
+        check_limit(
+            invocation.limits.subrequests,
+            started,
+            LimitKind::Subrequests,
+        )?;
         invocation.started_fetches = started;
 
         let start: FetchStartRequest = serde_json::from_str(input)
@@ -730,8 +729,12 @@ impl HostBridge {
             let called = invocation
                 .function_calls
                 .checked_add(1)
-                .ok_or(Error::LimitExceeded("function call counter"))?;
-            check_limit(invocation.limits.function_calls, called, "function calls")?;
+                .ok_or(Error::LimitExceeded(LimitKind::FunctionCalls))?;
+            check_limit(
+                invocation.limits.function_calls,
+                called,
+                LimitKind::FunctionCalls,
+            )?;
             invocation.function_calls = called;
 
             let message: CallMessage = serde_json::from_str(input)
@@ -950,8 +953,12 @@ impl HostBridge {
         let opened = invocation
             .opened_channels
             .checked_add(1)
-            .ok_or(Error::LimitExceeded("channel counter"))?;
-        check_limit(invocation.limits.open_channels, opened, "open channels")?;
+            .ok_or(Error::LimitExceeded(LimitKind::OpenChannels))?;
+        check_limit(
+            invocation.limits.open_channels,
+            opened,
+            LimitKind::OpenChannels,
+        )?;
         invocation.opened_channels = opened;
 
         let open: Open = serde_json::from_str(input)
@@ -1003,8 +1010,12 @@ impl HostBridge {
         let opened = invocation
             .opened_channels
             .checked_add(1)
-            .ok_or(Error::LimitExceeded("channel counter"))?;
-        check_limit(invocation.limits.open_channels, opened, "open channels")?;
+            .ok_or(Error::LimitExceeded(LimitKind::OpenChannels))?;
+        check_limit(
+            invocation.limits.open_channels,
+            opened,
+            LimitKind::OpenChannels,
+        )?;
         invocation.opened_channels = opened;
 
         let open: Open = serde_json::from_str(input)
@@ -1048,8 +1059,12 @@ impl HostBridge {
         let opened = invocation
             .opened_channels
             .checked_add(1)
-            .ok_or(Error::LimitExceeded("channel counter"))?;
-        check_limit(invocation.limits.open_channels, opened, "open channels")?;
+            .ok_or(Error::LimitExceeded(LimitKind::OpenChannels))?;
+        check_limit(
+            invocation.limits.open_channels,
+            opened,
+            LimitKind::OpenChannels,
+        )?;
         invocation.opened_channels = opened;
 
         let open: Open = serde_json::from_str(input)
@@ -1146,11 +1161,11 @@ impl HostBridge {
         let registered = invocation
             .background_registered
             .checked_add(1)
-            .ok_or(Error::LimitExceeded("background tasks"))?;
+            .ok_or(Error::LimitExceeded(LimitKind::BackgroundTasks))?;
         check_limit(
             invocation.limits.background_tasks,
             registered,
-            "background tasks",
+            LimitKind::BackgroundTasks,
         )?;
         invocation.background_registered = registered;
         invocation.background_pending += 1;
@@ -1333,7 +1348,7 @@ impl BridgeBytes for HostBridge {
         &mut self,
         body: Body,
         limit: Option<usize>,
-        resource: &'static str,
+        resource: LimitKind,
     ) -> Result<BodyTransfer> {
         self.with_bridge_bytes(|bridge_bytes| bridge_bytes.stream(body, limit, resource))
     }

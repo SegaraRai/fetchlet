@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use crate::crypto::Bytes;
 use crate::limits::{check_limit, zeroed};
-use crate::{Error, Result, WebLimits};
+use crate::{Error, LimitKind, Result, WebLimits};
 
 /// Node's bound on derived key lengths (`keylen`), which `pbkdf2Sync` and
 /// `scryptSync` validate as an int32.
@@ -161,7 +161,7 @@ pub(crate) fn dispatch(operation: &str, input: &str, limits: &WebLimits) -> Resu
 
 fn hash(request: &Request, limits: &WebLimits) -> Result<Vec<u8>> {
     let data = Request::bytes(&request.data);
-    check_limit(limits.digest_bytes, data.len(), "digest bytes")?;
+    check_limit(limits.digest_bytes, data.len(), LimitKind::DigestBytes)?;
     use sha2::Digest;
     Ok(with_hash!(request.hash()?, D => D::digest(data).to_vec()))
 }
@@ -169,7 +169,7 @@ fn hash(request: &Request, limits: &WebLimits) -> Result<Vec<u8>> {
 fn hmac(request: &Request, limits: &WebLimits) -> Result<Vec<u8>> {
     use hmac::{KeyInit, Mac, SimpleHmac};
     let data = Request::bytes(&request.data);
-    check_limit(limits.digest_bytes, data.len(), "digest bytes")?;
+    check_limit(limits.digest_bytes, data.len(), LimitKind::DigestBytes)?;
     let key = Request::bytes(&request.key);
     // SimpleHmac takes keys of any length, as Node does.
     Ok(with_hash!(request.hash()?, D => {
@@ -190,7 +190,7 @@ fn pbkdf2(request: &Request, limits: &WebLimits) -> Result<Vec<u8>> {
     check_limit(
         limits.pbkdf2_iterations,
         iterations as usize,
-        "PBKDF2 iterations",
+        LimitKind::Pbkdf2Iterations,
     )?;
     let mut output = zeroed(request.length()?)?;
     let password = Request::bytes(&request.key);
@@ -244,7 +244,11 @@ fn scrypt(request: &Request, limits: &WebLimits) -> Result<Vec<u8>> {
         ));
     }
     let memory = usize::try_from(memory).unwrap_or(usize::MAX);
-    check_limit(limits.scrypt_memory_bytes, memory, "scrypt memory bytes")?;
+    check_limit(
+        limits.scrypt_memory_bytes,
+        memory,
+        LimitKind::ScryptMemoryBytes,
+    )?;
     let params = scrypt::Params::new(cost.trailing_zeros() as u8, block_size, parallelization)
         .map_err(|_| Error::InvalidRequest("invalid scrypt parameters".into()))?;
     let mut output = zeroed(request.length()?)?;
@@ -402,7 +406,7 @@ mod tests {
         });
         assert!(matches!(
             dispatch("nodeCrypto.pbkdf2", &pbkdf2.to_string(), &limits),
-            Err(Error::LimitExceeded("PBKDF2 iterations"))
+            Err(Error::LimitExceeded(LimitKind::Pbkdf2Iterations))
         ));
         // 128 * 8 * (2^14 + 1 + 2) bytes is just over 16 MiB.
         let scrypt = json!({
@@ -415,7 +419,7 @@ mod tests {
         });
         assert!(matches!(
             dispatch("nodeCrypto.scrypt", &scrypt.to_string(), &limits),
-            Err(Error::LimitExceeded("scrypt memory bytes"))
+            Err(Error::LimitExceeded(LimitKind::ScryptMemoryBytes))
         ));
         let mut capped = scrypt.clone();
         capped["maxMemory"] = json!(1 << 20);
@@ -457,7 +461,7 @@ mod tests {
         };
         assert!(matches!(
             dispatch("nodeCrypto.scrypt", &scrypt.to_string(), &budget),
-            Err(Error::LimitExceeded("scrypt memory bytes"))
+            Err(Error::LimitExceeded(LimitKind::ScryptMemoryBytes))
         ));
         // r * p must stay below 2^30, also where the product overflows u32.
         let mut overflow = scrypt.clone();

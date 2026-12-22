@@ -10,8 +10,8 @@ use std::time::Duration;
 use bytes::Bytes;
 
 use fetchlet::{
-    App, AppHandle, Backend, Body, ChannelEnd, ChannelEvent, CloseFrame, Error, Instances, Limits,
-    Message, Module, ServerWebSocket, WorkerOptions,
+    App, AppHandle, Backend, Body, ChannelEnd, ChannelEvent, CloseFrame, Error, Instances,
+    LimitKind, Limits, Message, Module, ServerWebSocket, WorkerOptions,
 };
 
 const SOURCE: &str = include_str!("fixtures/websocket.js");
@@ -280,7 +280,7 @@ async fn budgets_close_a_held_connection() -> anyhow::Result<()> {
         let mut end = connect(&handle, "/echo").await?;
         assert!(matches!(
             end.send("x".repeat(17)).await,
-            Err(Error::LimitExceeded("channel message bytes"))
+            Err(Error::LimitExceeded(LimitKind::ChannelMessageBytes))
         ));
         // JavaScript's message over the budget closes the channel.
         end.send("big").await?;

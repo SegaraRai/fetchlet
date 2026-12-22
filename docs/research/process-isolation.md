@@ -206,14 +206,14 @@ that each frame read writes back to bytes that read to the same frame.
   with a precise `Interrupted`. At the deadline `App` drops the call, which
   kills the child at once, and reports `DeadlineExceeded`. When the child
   sends no frame for `busy_timeout` plus `kill_grace`, the parent kills it
-  and reports `LimitExceeded("engine busy time")`. On Boa the kill is the
+  and reports `LimitExceeded(LimitKind::BusyTimeout)`. On Boa the kill is the
   only stop for code that never yields.
 - **`startup_timeout`.** It works the same way around `Init` → `Ready`.
 - **Cancellation.** Under `CancelledCalls::Retire`, dropping the call kills
   the child at once. Under `Finish`, the parent waits within the deadline,
   as today.
 - **Memory.** The child is bounded to `memory_bytes`, and the parent
-  reports `LimitExceeded("process memory")` and retires the instance:
+  reports `LimitExceeded(LimitKind::ProcessMemory)` and retires the instance:
   - Windows: a Job Object limits the committed memory; the parent reads
     its `JOB_OBJECT_MSG_PROCESS_MEMORY_LIMIT`.
   - Linux: the child sets `RLIMIT_DATA` on itself before it builds the
@@ -235,7 +235,7 @@ that each frame read writes back to bytes that read to the same frame.
     compiled for `aarch64-apple-darwin` but has not run on macOS.
 
   The engine's own `heap_bytes` still stops the instance earlier with
-  `LimitExceeded("engine heap")` where it applies.
+  `LimitExceeded(LimitKind::HeapBytes)` where it applies.
 
 - **Crashes.** Any other end of the child reports a new
   `Error::InstanceLost` with the exit status and the child's last line of
@@ -406,7 +406,7 @@ work, so this design does not offer it.
    - a loop that never yields stops at the deadline and at the busy
      timeout, Boa included;
    - `Requirements::preemption` is met on Boa;
-   - a memory bomb ends with `LimitExceeded("process memory")`, whether
+   - a memory bomb ends with `LimitExceeded(LimitKind::ProcessMemory)`, whether
      the engine aborts or throws;
    - a dropped call retires the instance, and a child that ends at startup
      reports `InstanceLost`;

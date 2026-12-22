@@ -1,8 +1,8 @@
 use std::time::Duration;
 
 use fetchlet::{
-    Body, ChannelRequest, CloseFrame, Error, FetchPolicy, FetchService, HostServices, Message,
-    Response, Result, channel_fn, http, transport_fn,
+    Body, ChannelRequest, CloseFrame, Error, FetchPolicy, FetchService, HostServices, LimitKind,
+    Message, Response, Result, channel_fn, http, transport_fn,
 };
 use serde::Deserialize;
 
@@ -47,7 +47,7 @@ async fn progress(request: ChannelRequest) -> Result<()> {
     let options: ProgressOptions = serde_json::from_value(request.options)
         .map_err(|_| Error::InvalidRequest("invalid progress options".into()))?;
     if options.steps > MAX_STEPS {
-        return Err(Error::LimitExceeded("progress steps"));
+        return Err(Error::LimitExceeded(LimitKind::Service("progress steps")));
     }
     let mut end = request.end;
     tokio::spawn(async move {

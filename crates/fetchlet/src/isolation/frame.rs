@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::execution::{Interrupted, StopReason};
-use crate::{Backend, Error, Limits, Requirements};
+use crate::{Backend, Error, LimitKind, Limits, Requirements};
 
 /// What the child needs to build its engine.
 #[derive(Serialize, Deserialize)]
@@ -91,7 +91,7 @@ impl From<&Error> for Failure {
             | Error::Transport(detail)
             | Error::WorkerFailed(detail)
             | Error::InstanceLost(detail) => detail.clone(),
-            Error::LimitExceeded(resource) => (*resource).to_owned(),
+            Error::LimitExceeded(kind) => kind.to_string(),
             _ => String::new(),
         };
         Self {
@@ -107,7 +107,10 @@ impl Failure {
             "CONFIGURATION" => Error::Configuration(self.detail),
             "INVALID_REQUEST" => Error::InvalidRequest(self.detail),
             "PERMISSION_DENIED" => Error::PermissionDenied,
-            "LIMIT_EXCEEDED" => Error::LimitExceeded(limit_name(&self.detail)),
+            "LIMIT_EXCEEDED" => match limit_kind(&self.detail) {
+                Some(kind) => Error::LimitExceeded(kind),
+                None => Error::InstanceUnavailable,
+            },
             "INVOCATION_CLOSED" => Error::InvocationClosed,
             "DEADLINE_EXCEEDED" => Error::DeadlineExceeded,
             "JAVASCRIPT" => Error::JavaScript(self.detail),
@@ -119,20 +122,19 @@ impl Failure {
     }
 }
 
-/// The resource names of the limits that cross the boundary, which
-/// `Error::LimitExceeded` keeps as static strings.
-fn limit_name(detail: &str) -> &'static str {
-    const NAMES: &[&str] = &[
-        "bridge message bytes",
-        "engine busy time",
-        "engine heap",
-        "process memory",
+/// The limit that `detail` describes, of those that cross the boundary.
+fn limit_kind(detail: &str) -> Option<LimitKind> {
+    const KINDS: &[LimitKind] = &[
+        LimitKind::BridgeMessageBytes,
+        LimitKind::BusyTimeout,
+        LimitKind::HeapBytes,
+        LimitKind::HostHandles,
+        LimitKind::ProcessMemory,
     ];
-    NAMES
+    KINDS
         .iter()
-        .find(|name| **name == detail)
+        .find(|kind| kind.to_string() == detail)
         .copied()
-        .unwrap_or("isolated instance resource")
 }
 
 /// How an evaluation ended in the child.
@@ -162,7 +164,7 @@ impl Outcome {
             Self::Value(value) => Ok(value),
             Self::Interrupted(reason) => Err(Interrupted(reason).into()),
             Self::JavaScript(message) => Err(anyhow::Error::msg(message)),
-            Self::ProcessMemory => Err(Error::LimitExceeded("process memory").into()),
+            Self::ProcessMemory => Err(Error::LimitExceeded(LimitKind::ProcessMemory).into()),
         }
     }
 }
@@ -421,13 +423,13 @@ mod tests {
             round_trip(Frame::Bytes(Ok(vec![1, 2, 3]))),
             Frame::Bytes(Ok(bytes)) if bytes == [1, 2, 3]
         ));
-        let failure = Failure::from(&Error::LimitExceeded("engine heap"));
+        let failure = Failure::from(&Error::LimitExceeded(LimitKind::HeapBytes));
         let Frame::Failed(failure) = round_trip(Frame::Failed(failure)) else {
             panic!("expected Failed");
         };
         assert!(matches!(
             failure.into_error(),
-            Error::LimitExceeded("engine heap")
+            Error::LimitExceeded(LimitKind::HeapBytes)
         ));
     }
 

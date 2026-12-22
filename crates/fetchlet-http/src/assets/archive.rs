@@ -14,6 +14,7 @@ const FLAG_KEEP_QUERY: u16 = 2;
 
 /// A failure to read an asset archive.
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum AssetArchiveError {
     #[error("not an asset archive")]
     Magic,

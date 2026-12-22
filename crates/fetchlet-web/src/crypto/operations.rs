@@ -16,7 +16,7 @@ use super::random::fill;
 use super::secret::{Exported, Format};
 use super::{aes, ec, hmac, kdf, okp, rsa};
 use crate::limits::check_limit;
-use crate::{Error, Result, WebLimits};
+use crate::{Error, LimitKind, Result, WebLimits};
 
 /// The `getRandomValues` quota of the Web Cryptography API, in bytes.
 const RANDOM_QUOTA: usize = 65_536;
@@ -63,7 +63,11 @@ pub(crate) fn dispatch(operation: &str, input: &str, limits: &WebLimits) -> Resu
         .map_err(|error| Error::InvalidRequest(format!("invalid crypto request: {error}")))?;
     let outcome = match operation {
         "crypto.digest" => {
-            check_limit(limits.digest_bytes, request.data().len(), "digest bytes")?;
+            check_limit(
+                limits.digest_bytes,
+                request.data().len(),
+                LimitKind::DigestBytes,
+            )?;
             Hash::parse(Some(&request.algorithm.name))
                 .map(|hash| json!(Bytes(digest(hash, request.data()))))
         }
@@ -95,7 +99,7 @@ fn random(input: &str) -> Result<Value> {
     let size: usize = serde_json::from_str(input)
         .map_err(|_| Error::InvalidRequest("invalid random length".into()))?;
     if size > RANDOM_QUOTA {
-        return Err(Error::LimitExceeded("random bytes"));
+        return Err(Error::LimitExceeded(LimitKind::RandomBytes));
     }
     let mut bytes = vec![0; size];
     fill(&mut bytes).map_err(|_| Error::Unavailable("random source"))?;
@@ -106,14 +110,18 @@ fn random(input: &str) -> Result<Value> {
 /// generation with the modulus length and PBKDF2 with its iterations.
 fn check_budgets(algorithm: &Algorithm, limits: &WebLimits) -> Result<()> {
     if let Some(bits) = algorithm.modulus_length {
-        check_limit(limits.rsa_modulus_bits, bits as usize, "RSA modulus bits")?;
+        check_limit(
+            limits.rsa_modulus_bits,
+            bits as usize,
+            LimitKind::RsaModulusBits,
+        )?;
     }
     if algorithm.name == "PBKDF2" {
         let iterations = algorithm.iterations.unwrap_or(0);
         check_limit(
             limits.pbkdf2_iterations,
             iterations as usize,
-            "PBKDF2 iterations",
+            LimitKind::Pbkdf2Iterations,
         )?;
     }
     Ok(())
@@ -303,7 +311,7 @@ mod tests {
         let request = json!({ "algorithm": { "name": "SHA-256" }, "data": "YWJj" }).to_string();
         assert!(matches!(
             dispatch("crypto.digest", &request, &limits),
-            Err(Error::LimitExceeded("digest bytes"))
+            Err(Error::LimitExceeded(LimitKind::DigestBytes))
         ));
         assert_eq!(
             failure("crypto.digest", json!({ "algorithm": { "name": "MD5" } })),
@@ -343,7 +351,7 @@ mod tests {
         let request = json!({ "algorithm": algorithm }).to_string();
         assert!(matches!(
             dispatch("crypto.generateKey", &request, &limits),
-            Err(Error::LimitExceeded("RSA modulus bits"))
+            Err(Error::LimitExceeded(LimitKind::RsaModulusBits))
         ));
         // Exponents 1 and 65536, which no prime pair satisfies.
         for exponent in ["AQ==", "AQAA"] {
@@ -421,7 +429,7 @@ mod tests {
         assert!(call_with("crypto.deriveBits", request(1000), &limits).is_string());
         assert!(matches!(
             dispatch("crypto.deriveBits", &request(1001).to_string(), &limits),
-            Err(Error::LimitExceeded("PBKDF2 iterations"))
+            Err(Error::LimitExceeded(LimitKind::Pbkdf2Iterations))
         ));
     }
 

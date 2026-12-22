@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use bytes::Bytes;
 use serde::{Deserialize, Serialize};
 
-use crate::{Body, Error, Result};
+use crate::{Body, Error, LimitKind, Result};
 
 /// Body bytes in a bridge message.
 ///
@@ -55,7 +55,7 @@ pub(crate) trait BridgeBytes {
         &mut self,
         body: Body,
         _limit: Option<usize>,
-        _resource: &'static str,
+        _resource: LimitKind,
     ) -> Result<BodyTransfer> {
         Ok(BodyTransfer::Collect(body))
     }
@@ -130,7 +130,7 @@ impl ByteStore {
             .next
             .checked_add(1)
             .filter(|next| *next < GUEST_HANDLES_START)
-            .ok_or(Error::LimitExceeded("byte handles"))?;
+            .ok_or(Error::LimitExceeded(LimitKind::HostHandles))?;
         self.buffers.insert(self.next, bytes);
         Ok(self.next)
     }
@@ -197,11 +197,11 @@ mod tests {
         assert_eq!(store.put(Bytes::new()).unwrap(), last);
         assert!(matches!(
             store.put(Bytes::new()),
-            Err(Error::LimitExceeded("byte handles"))
+            Err(Error::LimitExceeded(LimitKind::HostHandles))
         ));
         assert!(matches!(
             store.put_guest(Bytes::new()),
-            Err(Error::LimitExceeded("byte handles"))
+            Err(Error::LimitExceeded(LimitKind::HostHandles))
         ));
         assert!(store.take(last).is_ok());
     }

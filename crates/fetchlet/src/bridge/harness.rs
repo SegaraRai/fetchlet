@@ -4,7 +4,7 @@ use serde_json::Value;
 use super::{HostBridge, InvocationScope};
 use crate::fetch::BodySender;
 use crate::{
-    Body, ChannelEnd, ChannelService, Error, FetchPolicy, HostServices, Limits, Result,
+    Body, ChannelEnd, ChannelService, Error, FetchPolicy, HostServices, LimitKind, Limits, Result,
     SocketPolicy, SocketService, WebSocketAccept, WebSocketService, channel_fn, socket_fn,
     websocket_fn,
 };
@@ -64,7 +64,8 @@ impl BridgeHarness {
     /// Let the current invocation read `body` on demand, as Rust does for a
     /// streamed request body.
     pub fn open_body(&self, body: Body, limit: Option<usize>) -> Result<u64> {
-        self.bridge.open_body(body, limit, "request body bytes")
+        self.bridge
+            .open_body(body, limit, LimitKind::RequestBodyBytes)
     }
 
     /// Open a streamed body whose producer the caller drives.

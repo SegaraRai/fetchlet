@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use super::byte_store::{BodyTransfer, BridgeBytes, WireBytes};
 use crate::config::check_limit;
-use crate::{Body, Error, Limits, Request, Response, Result};
+use crate::{Body, Error, LimitKind, Limits, Request, Response, Result};
 
 /// Internal byte and header-pair representation for the JavaScript bridge.
 #[derive(Debug, Serialize, Deserialize)]
@@ -64,8 +64,8 @@ pub(crate) fn validate_headers(headers: &http::HeaderMap, limit: Option<usize>) 
         size = size
             .checked_add(name.as_str().len())
             .and_then(|n| n.checked_add(value.as_bytes().len()))
-            .ok_or(Error::LimitExceeded("header bytes"))?;
-        check_limit(limit, size, "header bytes")?;
+            .ok_or(Error::LimitExceeded(LimitKind::HeaderBytes))?;
+        check_limit(limit, size, LimitKind::HeaderBytes)?;
     }
     Ok(())
 }
@@ -80,15 +80,15 @@ pub(super) fn headers_from_wire(
         size = size
             .checked_add(name.len())
             .and_then(|n| n.checked_add(value.len()))
-            .ok_or(Error::LimitExceeded("header bytes"))?;
-        check_limit(limit, size, "header bytes")?;
+            .ok_or(Error::LimitExceeded(LimitKind::HeaderBytes))?;
+        check_limit(limit, size, LimitKind::HeaderBytes)?;
         let name = HeaderName::from_bytes(name.as_bytes())
             .map_err(|_| Error::InvalidRequest("invalid header name".into()))?;
         let value = HeaderValue::from_bytes(value.as_bytes())
             .map_err(|_| Error::InvalidRequest("invalid header value".into()))?;
         headers
             .try_append(name, value)
-            .map_err(|_| Error::LimitExceeded("header count"))?;
+            .map_err(|_| Error::LimitExceeded(LimitKind::HeaderCount))?;
     }
     Ok(headers)
 }
@@ -102,7 +102,7 @@ impl WireRequest {
         test
     ))]
     pub fn into_http(self, limits: &Limits, bytes: &mut impl BridgeBytes) -> Result<Request> {
-        check_limit(limits.url_bytes, self.url.len(), "URL bytes")?;
+        check_limit(limits.url_bytes, self.url.len(), LimitKind::UrlBytes)?;
         if self.stream.is_some() {
             // Guest outbound bodies are read to the end in JavaScript first.
             return Err(Error::InvalidRequest(
@@ -113,7 +113,11 @@ impl WireRequest {
             Some(body) => bytes.receive(body)?,
             None => bytes::Bytes::new(),
         };
-        check_limit(limits.request_body_bytes, body.len(), "request body bytes")?;
+        check_limit(
+            limits.request_body_bytes,
+            body.len(),
+            LimitKind::RequestBodyBytes,
+        )?;
         let method = Method::from_bytes(self.method.as_bytes())
             .map_err(|_| Error::InvalidRequest("invalid method".into()))?;
         let method = normalize_fetch_method(&method)?;
@@ -137,7 +141,7 @@ impl WireRequest {
         validate_headers(request.headers(), limits.header_bytes)?;
         let (parts, body) = request.into_parts();
         let url = parts.uri.to_string();
-        check_limit(limits.url_bytes, url.len(), "URL bytes")?;
+        check_limit(limits.url_bytes, url.len(), LimitKind::UrlBytes)?;
         let method = normalize_fetch_method(&parts.method)?;
         let headers: Vec<(String, String)> = parts
             .headers
@@ -151,7 +155,7 @@ impl WireRequest {
                     })
             })
             .collect::<Result<_>>()?;
-        let resource = "request body bytes";
+        let resource = LimitKind::RequestBodyBytes;
         // GET and HEAD bodies are collected so that a non-empty one is rejected.
         let transfer = if matches!(method, Method::GET | Method::HEAD) {
             BodyTransfer::Collect(body)
@@ -191,7 +195,7 @@ impl WireResponse {
         check_limit(
             limits.response_body_bytes,
             body.len(),
-            "response body bytes",
+            LimitKind::ResponseBodyBytes,
         )?;
         let has_body = !body.is_empty() || self.stream.is_some();
         if self.upgrade.is_some() {
@@ -229,7 +233,7 @@ impl WireResponse {
         if !(200..=599).contains(&status) {
             return Err(Error::InvalidRequest("invalid response status/body".into()));
         }
-        let resource = "response body bytes";
+        let resource = LimitKind::ResponseBodyBytes;
         let (body, stream) = if matches!(status, 204 | 205 | 304) {
             // A null-body status has no body; a streamed one is dropped unread.
             if !body.buffered().unwrap_or_default().is_empty() {

@@ -19,7 +19,7 @@ use crate::placed::{ByteLayout, Placed};
 use crate::wire::{WireRequest, WireResponse};
 use crate::{
     Backend, Body, Call, CallOutput, Context, Error, HeldConnection, HostServices, Instance,
-    Limits, Request, Response, Result, ServerWebSocket,
+    LimitKind, Limits, Request, Response, Result, ServerWebSocket,
 };
 
 /// What `invokeExport` returns for a call: the result's JSON, with `null`
@@ -408,7 +408,7 @@ impl App {
         check_limit(
             self.limits.response_body_bytes,
             received,
-            "response body bytes",
+            LimitKind::ResponseBodyBytes,
         )
     }
 }

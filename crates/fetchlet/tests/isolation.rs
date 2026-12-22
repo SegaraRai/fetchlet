@@ -14,7 +14,8 @@ use serde_json::json;
 
 use fetchlet::{
     App, Backend, Body, ChannelEnd, ChannelEvent, CloseFrame, Error, Functions, HostServices,
-    Isolation, Limits, Message, Module, ProcessOptions, Requirements, WorkerOptions, http,
+    Isolation, LimitKind, Limits, Message, Module, ProcessOptions, Requirements, WorkerOptions,
+    http,
 };
 
 const SOURCE: &str = include_str!("fixtures/isolation.js");
@@ -313,7 +314,8 @@ fn the_busy_timeout_stops_javascript_without_a_deadline() -> TestResult {
         };
         for backend in backends() {
             let app = build(backend, limits.clone())?;
-            let busy = |error: &Error| matches!(error, Error::LimitExceeded("engine busy time"));
+            let busy =
+                |error: &Error| matches!(error, Error::LimitExceeded(LimitKind::BusyTimeout));
             assert_stops(app, busy, &format!("{backend:?}")).await?;
             // Awaiting the host longer than the busy timeout in total is
             // not busy.
@@ -576,7 +578,7 @@ fn the_memory_budget_retires_the_instance() -> TestResult {
             );
             let error = app.call_json("grow", &[]).await.unwrap_err();
             assert!(
-                matches!(error, Error::LimitExceeded("process memory")),
+                matches!(error, Error::LimitExceeded(LimitKind::ProcessMemory)),
                 "{backend:?}: {error:?}"
             );
             assert!(!app.is_reusable(), "{backend:?}");

@@ -13,8 +13,8 @@ use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
 use fetchlet::{
-    App, AppHandle, Backend, Body, CancelledCalls, Error, Limits, Module, Response, WorkerOptions,
-    http,
+    App, AppHandle, Backend, Body, CancelledCalls, Error, LimitKind, Limits, Module, Response,
+    WorkerOptions, http,
 };
 
 const SOURCE: &str = include_str!("fixtures/streaming.js");
@@ -174,7 +174,7 @@ async fn the_response_budget_covers_the_whole_streamed_body() -> anyhow::Result<
         let frames = frames(response).await;
         assert!(matches!(
             frames.last(),
-            Some(Err(Error::LimitExceeded("response body bytes")))
+            Some(Err(Error::LimitExceeded(LimitKind::ResponseBodyBytes)))
         ));
         let delivered: usize = frames.iter().flatten().map(Bytes::len).sum();
         assert!(delivered <= 100_000);
@@ -188,7 +188,7 @@ async fn the_response_budget_covers_the_whole_streamed_body() -> anyhow::Result<
             .build()?;
         assert!(matches!(
             app.fetch(get("/large?count=5")).await,
-            Err(Error::LimitExceeded("response body bytes"))
+            Err(Error::LimitExceeded(LimitKind::ResponseBodyBytes))
         ));
         assert_eq!(app.call_json("cancelled", &[]).await?, json!(1));
         handle.shutdown().await?;
@@ -374,7 +374,7 @@ async fn the_request_budget_covers_the_streamed_body() -> anyhow::Result<()> {
         let (_sender, request) = post("/count", Some(5));
         assert!(matches!(
             handle.fetch(request).await,
-            Err(Error::LimitExceeded("request body bytes"))
+            Err(Error::LimitExceeded(LimitKind::RequestBodyBytes))
         ));
         assert_eq!(number(&handle, "sequence").await?, 1);
         handle.shutdown().await?;

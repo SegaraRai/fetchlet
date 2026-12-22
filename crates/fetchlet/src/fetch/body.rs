@@ -7,7 +7,7 @@ use http_body::{Frame, SizeHint};
 use tokio::sync::mpsc;
 
 use crate::config::check_limit;
-use crate::{Error, Result};
+use crate::{Error, LimitKind, Result};
 
 /// One message from a body producer: a data chunk and whether it is the last one.
 ///
@@ -61,7 +61,7 @@ struct Limited {
     body: Body,
     read: usize,
     limit: usize,
-    resource: &'static str,
+    resource: LimitKind,
 }
 
 impl http_body::Body for Limited {
@@ -228,13 +228,13 @@ impl Body {
 
     /// Collect the body, rejecting a result larger than `limit` bytes.
     pub async fn collect(self, limit: usize) -> Result<Bytes> {
-        self.collect_within(Some(limit), "body bytes").await
+        self.collect_within(Some(limit), LimitKind::BodyBytes).await
     }
 
     pub(crate) async fn collect_within(
         self,
         limit: Option<usize>,
-        resource: &'static str,
+        resource: LimitKind,
     ) -> Result<Bytes> {
         match self.inner {
             Inner::Buffered(data) => {
@@ -291,7 +291,7 @@ impl Body {
     /// Fail a streaming body with `LimitExceeded(resource)` once more than
     /// `limit` bytes have been read from it. A buffered body is returned as
     /// it is; check its length directly.
-    pub(crate) fn limited(self, limit: Option<usize>, resource: &'static str) -> Self {
+    pub(crate) fn limited(self, limit: Option<usize>, resource: LimitKind) -> Self {
         match (limit, &self.inner) {
             (None, _) | (_, Inner::Buffered(_)) => self,
             (Some(limit), _) => Self {
@@ -309,7 +309,7 @@ impl Body {
     pub(crate) async fn into_buffered(
         self,
         limit: Option<usize>,
-        resource: &'static str,
+        resource: LimitKind,
     ) -> Result<Self> {
         match self.inner {
             Inner::Buffered(_) => {

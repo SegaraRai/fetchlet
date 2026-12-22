@@ -179,7 +179,7 @@ fn main() -> fetchlet::Result<()> {
 - **OS memory limits:** `ProcessOptions::memory_bytes` bounds child memory via a
   Windows Job Object, `RLIMIT_DATA` on Linux (note: V8 on x64 Linux reserves its
   code range and needs >512 MiB), or physical footprint sampling every 10 ms on
-  macOS. Exceeding it fails with `LimitExceeded("process memory")`.
+  macOS. Exceeding it fails with `LimitExceeded(LimitKind::ProcessMemory)`.
 - **Crash containment:** if a child crashes or is terminated, the call fails
   with `Error::InstanceLost` and a pool automatically spawns a fresh child.
 - By default (`Program::CurrentExe`), fetchlet re-executes your binary and
