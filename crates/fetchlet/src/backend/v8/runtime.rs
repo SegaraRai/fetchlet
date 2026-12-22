@@ -142,6 +142,32 @@ deno_core::extension!(
     ]
 );
 
+/// Refuses growable `SharedArrayBuffer`s, which V8 neither takes from the
+/// array buffer allocator nor reports as external memory, so that no limit
+/// could count them. No reference to the original constructor remains.
+const FIXED_SHARED_BUFFERS: &str = r#"(() => {
+  const { construct } = Reflect;
+  const Original = SharedArrayBuffer;
+  const Fixed = new Proxy(Original, {
+    __proto__: null,
+    construct(target, args, newTarget) {
+      const options = args[1];
+      if (
+        options !== null &&
+        (typeof options === "object" || typeof options === "function") &&
+        options.maxByteLength !== undefined
+      ) {
+        throw new RangeError("Growable SharedArrayBuffers are unavailable under a memory limit");
+      }
+      // Without the options, whose getter could answer differently now.
+      return construct(target, [args[0]], newTarget);
+    },
+  });
+  for (const [owner, key] of [[globalThis, "SharedArrayBuffer"], [Original.prototype, "constructor"]]) {
+    Object.defineProperty(owner, key, { value: Fixed, writable: true, enumerable: false, configurable: true });
+  }
+})();"#;
+
 impl V8Runtime {
     pub(super) fn isolate_handle(&mut self) -> v8::IsolateHandle {
         self.runtime.v8_isolate().thread_safe_handle()
@@ -166,12 +192,18 @@ impl V8Runtime {
         deadline: Option<std::time::Instant>,
         on_isolate: impl FnOnce(v8::IsolateHandle),
     ) -> Result<Self> {
+        let (params, budget) = heap::create_params(heap, options);
         let mut runtime = JsRuntime::new(RuntimeOptions {
             extensions: vec![fetchlet_host::init()],
-            create_params: Some(heap::create_params(heap, options)),
+            create_params: Some(params),
             ..Default::default()
         });
-        heap::watch(&mut runtime, heap, interrupt.clone());
+        heap::watch(&mut runtime, heap, &budget, interrupt.clone());
+        if budget.is_limited() {
+            runtime
+                .execute_script("fetchlet:shared-buffers", FIXED_SHARED_BUFFERS)
+                .map_err(|error| anyhow!("{error}"))?;
+        }
         on_isolate(runtime.v8_isolate().thread_safe_handle());
         interrupt.arm_startup(deadline);
         let loaded = Self::load(&mut runtime, source, check, cache, host);

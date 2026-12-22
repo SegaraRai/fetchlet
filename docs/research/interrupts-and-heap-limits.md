@@ -181,9 +181,18 @@ have precise limits:
   that V8 does not terminate is one such case.
 - The headroom is extra memory each instance may briefly use; a pool's
   bound is `max` times the limit plus the headroom.
-- Backing stores that deno_core creates from Rust buffers, such as the
-  bytes a host operation returns, are not counted against the array buffer
-  budget; the body and message budgets in `Limits` bound them.
+- V8 allocates the pages of resizable buffers and WebAssembly memories
+  itself, past the allocator, and reports them only as external memory, as
+  it does the backing stores that deno_core creates from Rust buffers. They
+  have a second budget of the same size: when a garbage collection starts
+  or ends with more, an interrupt collects all garbage, since the amount
+  still includes dead buffers, and stops the instance if the rest is still
+  past the budget. V8 collects at the latest each time external memory has
+  grown by 64 MiB, so an instance may exceed the budget by about that much,
+  and by one allocation of any size, before it stops.
+- V8 reports growable `SharedArrayBuffer`s nowhere, so an instance with an
+  array buffer budget refuses to create them.
+- A strict bound needs a process boundary (`ProcessOptions::memory_bytes`).
 
 **Boa.** No limit in this phase. A process-wide counting allocator was
 considered. It would be installed by the embedder as `#[global_allocator]`

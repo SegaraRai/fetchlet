@@ -129,6 +129,62 @@ async fn array_buffers_past_their_budget_throw_a_range_error() -> anyhow::Result
     Ok(())
 }
 
+/// V8 allocates these past the array buffer allocator. Holding far more
+/// than the limit stops the instance; dropping them again does not.
+#[cfg(feature = "v8")]
+#[tokio::test]
+async fn memory_v8_allocates_itself_counts_against_the_buffer_budget() -> anyhow::Result<()> {
+    let buffers = Backend::V8(fetchlet::V8Options {
+        array_buffer_limit_bytes: Some(16 * MIB),
+        ..fetchlet::V8Options::default()
+    });
+    for (backend, limits) in [
+        (buffers, Limits::default()),
+        (Backend::v8(), heap(64 * MIB)),
+    ] {
+        for kind in ["resizable", "resized", "wasm", "grown", "sharedWasm"] {
+            let args = [json!(kind), json!(64), json!(8 * MIB)];
+            let mut app = build(backend, &limits, SOURCE)?;
+            assert_eq!(
+                app.call_json("churn", &args).await?,
+                json!(64),
+                "{backend:?} {kind}"
+            );
+            assert!(app.is_reusable(), "{backend:?} {kind}");
+            let error = app.call_json("hold", &args).await.unwrap_err();
+            assert!(
+                matches!(error, Error::LimitExceeded("engine heap")),
+                "{backend:?} {kind}: {error:?}"
+            );
+            assert!(!app.is_reusable(), "{backend:?} {kind}");
+        }
+    }
+    // Without a limit, nothing stops it.
+    let mut app = build(Backend::v8(), &Limits::default(), SOURCE)?;
+    let args = [json!("resizable"), json!(64), json!(8 * MIB)];
+    assert_eq!(app.call_json("hold", &args).await?, json!(64));
+    Ok(())
+}
+
+/// V8 does not report growable shared buffers at all, so a budget refuses
+/// them.
+#[cfg(feature = "v8")]
+#[tokio::test]
+async fn a_buffer_budget_refuses_growable_shared_buffers() -> anyhow::Result<()> {
+    let mut app = build(Backend::v8(), &heap(64 * MIB), SOURCE)?;
+    let refused = "RangeError";
+    assert_eq!(
+        app.call_json("growableShared", &[json!(64)]).await?,
+        json!([
+            refused, refused, refused, refused, refused, "fixed", "fixed"
+        ])
+    );
+    let mut app = build(Backend::v8(), &Limits::default(), SOURCE)?;
+    let made = app.call_json("growableShared", &[json!(64)]).await?;
+    assert_eq!(made[0], json!("growable"));
+    Ok(())
+}
+
 /// Below the minimum, V8 would end the process while the isolate starts,
 /// before the heap limit can stop it.
 #[cfg(feature = "v8")]
