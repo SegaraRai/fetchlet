@@ -1,9 +1,9 @@
 # Open work
 
-This file contains unresolved design and validation work. Current supported
-frameworks, configuration and limitations are documented with their adapters.
-Each item below identifies a remaining limitation and the evidence needed to
-resolve it.
+Unresolved design and validation work: each item names a remaining limitation
+and the evidence needed to resolve it. Supported behavior is documented on the
+[website](https://fetchlet.roundtrip.dev/docs), and finished designs under
+[research](README.md#planning-and-research). Remove an item when it is done.
 
 ## Future framework support
 
@@ -77,96 +77,46 @@ Deferred until an adapter or application needs them:
   caching. It would map to a cache store configured in Rust, with an
   in-memory default, as an optional fetchlet-web API.
 
-### Host channels and resources
+### Several connections per instance
 
-Connections go through Rust, as fetch does: the network stays in the host,
-and JavaScript gets one channel primitive with the APIs built on it.
-[Host channels and resources](research/host-channels.md) designs the handle
-table, the two channel lifetimes (request-scoped, and held connections that
-keep their invocation and instance until they close) and the order of work.
-
-The handle table, request-scoped channels and held connections are
-implemented: `HostServices::channel` with `env.NAME.connect()` and its
-WebSocket and stream views, `upgradeWebSocket` from `fetchlet/runtime`,
-`Instances::max_held_connections`, the channel and connection budgets,
-server upgrades in fetchlet-http's axum and actix integrations behind the
-`websocket` and `actix-websocket` features and under `ViteDev`, a WebSocket
-route with an end-to-end check in every axum example,
-`connect()` over a `SocketService` with fetchlet-net's `TcpTransport`, and
-the global `WebSocket` over a `WebSocketService` with fetchlet-net's
-`WebSocketClient`, `Stream` and `Sink` for `ChannelEnd`, and channels Rust
-lends to a call with `Call` ([status](research/host-channels.md#status)).
-Channels that JavaScript holds do not yet move to Rust
-([moving JavaScript channels to Rust](#moving-javascript-channels-to-rust)).
-
-Several connections per instance wait until async context is available on
-every engine ([concurrent request context](#framework-runtime-needs-beyond-wintertc)).
+An instance serves one held connection at a time. Serving several needs
+async context on every engine to attribute host operations, budgets and
+`Context` to each connection
+([concurrent request context](#framework-runtime-needs-beyond-wintertc),
+[design](research/host-channels.md#later-work)). Concurrent invocations
+within one instance wait for the same.
 
 ### Capability negotiation
 
-`Module::requires` checks a module's `Requirements` (native engine APIs
-and locales, async context, fetchlet-web APIs and protocol) against the
-engine before the module runs. Builds record them as `needs` in
-`fetchlet.json`, from the shared `requirements` option and `node:*`
-imports, and `Artifact::requirements` reads them back. The polyfill catalog
-(`@fetchlet/web/gaps`) covers every Intl API FormatJS implements, and names the engine-only APIs
-(`Intl.Collator`, `Intl.supportedValuesOf`, `WebAssembly`,
-`SharedArrayBuffer`, `Atomics`). Next, following
-[capability negotiation](research/capability-negotiation.md): polyfills
-beyond Intl as applications need them, each with its tests on every engine.
+The polyfill catalog (`@fetchlet/web/gaps`) covers every Intl API FormatJS
+implements. Following [capability negotiation](research/capability-negotiation.md),
+add polyfills beyond Intl as applications need them, each with its tests on
+every engine.
 
 ### Enforcement and isolation
 
-The invocation deadline, `Limits::busy_timeout` and
-`Limits::startup_timeout` stop non-yielding JavaScript on QuickJS and V8.
-Boa stops it at its next promise job or host call and bounds loops with
-`BoaOptions::loop_iteration_limit`; JavaScript that does neither, such as
-deep recursion, runs on, so untrusted code belongs on QuickJS, V8 or behind
-a process boundary. QuickJS and V8 stop an instance at its heap limit; Boa
-has none.
-Every stop retires the instance and has a regression test on each engine.
-Third-party code still needs a process boundary. On V8, some hot loops that
-allocate are stopped only with `V8Options::reliable_termination`, which is
-off by default; report that gap to V8 with the loop as a reproduction
-([the V8 termination gap](research/interrupts-and-heap-limits.md#the-v8-termination-gap)).
-[Process isolation](research/process-isolation.md) designs that boundary:
-each instance's engine in a child process behind the bridge, with host
-services kept in the parent, a kill timer and OS memory limits on every
-engine, and optional sandbox profiles. `AppBuilder::isolation` and
-fetchlet-http's `Server::isolation` run it behind the `process` feature,
-with the memory budget on Windows, Linux and macOS. Next are the
-measurements on Linux, running the isolation tests on macOS, then the
-sandbox profiles and carrying taken bytes in replies.
+- Boa stops JavaScript only at its next promise job or host call and has no
+  heap limit, so there untrusted code needs
+  [process isolation](research/process-isolation.md).
+- On V8, some hot loops that allocate are stopped only with
+  `V8Options::reliable_termination`, which is off by default. Report that
+  gap to V8 with the loop as a reproduction
+  ([the V8 termination gap](research/interrupts-and-heap-limits.md#the-v8-termination-gap)).
+- For process isolation, take the measurements on Linux, run the isolation
+  tests on macOS, then add the sandbox profiles and carry taken bytes in
+  replies ([phases](research/process-isolation.md#implementation-phases)).
 
-### Instance pools
+### Seeding QuickJS instances
 
-`WorkerOptions::instances` runs several instances behind one `AppHandle`,
-each running one invocation at a time, with a shared queue, growth to `max`
-and retirement after `idle_timeout` (`crates/fetchlet/tests/pool.rs`).
-[Instance pools](research/instance-pools.md) designs the rest:
-
-`AppBuilder::host_runtime` runs what host transports spawn on a shared
-runtime, which fetchlet-http's `Server` passes
-(`crates/fetchlet/tests/host_runtime.rs`). `Server::instances` sets the pool
-for a server, and [sizing](research/instance-pools.md#sizing) records the
-throughput by pool size that its recommendation rests on. On QuickJS and
-V8, the instances built from one `AppBuilder` reuse the first one's compiled
-code ([startup and memory](research/startup-and-memory.md#compiled-code-caching)).
-`AppHandle::pool_state` reports instances by state, the queue, held
-connections and build and retirement totals for operators.
-
-1. Seed each QuickJS context from host entropy. QuickJS seeds
-   `Math.random` and its property hash seed from the time in microseconds,
-   and quickjs-ng has no API to set them, so instances that a pool builds at
-   the same moment on two threads, such as a replacement and a new instance,
-   can share both. The spawn builds its instances one after another for this
-   reason. quickjs-ng [pull request #1931](https://github.com/quickjs-ng/quickjs/pull/1931)
-   seeds both from operating system entropy and adds a `random_bytes` hook
-   for embedders; once an rquickjs release includes it, update rquickjs and
-   start the spawn's instances together again.
-
-Concurrent invocations within one instance wait until async context is
-available on every engine.
+QuickJS seeds `Math.random` and its property hash seed from the time in
+microseconds, and quickjs-ng has no API to set them, so instances that a
+[pool](research/instance-pools.md) builds at the same moment on two threads,
+such as a replacement and a new instance, can share both. The spawn builds
+its instances one after another for this reason. quickjs-ng
+[pull request #1931](https://github.com/quickjs-ng/quickjs/pull/1931) seeds
+both from operating system entropy and adds a `random_bytes` hook for
+embedders. Once an rquickjs release includes it, update rquickjs and start
+the spawn's instances together again.
 
 ### vinext 1.4.9 and `node:stream`
 
@@ -236,18 +186,11 @@ opened, such as a WebSocket the handler accepted.
 
 ### Development reload per framework
 
-Every axum and Tauri example has a `dev` task that rebuilds on source
-changes while `DevReload` serves each build
-([development loop](research/dev-loop.md)), through the `fetchlet dev`
-command ([dev](https://fetchlet.roundtrip.dev/docs/javascript/dev)). vanilla-axum,
-tanstack-start-axum, solid-axum and solidstart-axum keep
-`vite build --watch` running instead. One part remains:
-
-- Two integrations are inconsistent under `vite build --watch`
-  ([results](research/dev-loop.md#a-watch-build-and-artifact-reload)):
-  vinext writes the manifest before its frontend, and SvelteKit does not
-  build new routes; [both need upstream changes](research/dev-loop.md#why-the-integrations-differ-under---watch).
-  Their examples' `dev` tasks keep full builds until then.
+Two integrations are inconsistent under `vite build --watch`
+([results](research/dev-loop.md#a-watch-build-and-artifact-reload)): vinext
+writes the manifest before its frontend, and SvelteKit does not build new
+routes. [Both need upstream changes](research/dev-loop.md#why-the-integrations-differ-under---watch).
+Their examples' `dev` tasks run full builds until then.
 
 ### React Router
 
@@ -276,15 +219,9 @@ distributable alone.
 
 ### Engine memory
 
-[Startup and memory](research/startup-and-memory.md) measured build time,
-memory, latency and size for every example on each engine and recommends
-settings from them. QuickJS and V8 stop an instance at its heap limit, so a
-pool's `max` times the limit bounds its memory there; Boa has no allocation
-limit ([enforcement and isolation](#enforcement-and-isolation)).
-
-The measurements cover a page per request on fresh instances; measure the
-heap of a long-running instance under varied pages before raising the
-recommended limits.
+[Startup and memory](research/startup-and-memory.md) recommends limits from a
+page per request on fresh instances. Measure the heap of a long-running
+instance under varied pages before raising them.
 
 ## Conformance
 
@@ -295,10 +232,4 @@ fuzzing of JavaScript multipart and Body parsing are next
 
 ## Website
 
-[apps/website](../apps/website/DEVELOPMENT.md) builds the site and declares its
-Worker, but no workflow deploys it yet. The next step is a workflow that builds
-and checks the site on pull requests and pushes, updates the `main` Preview on
-`*.fetchlet-preview.roundtrip.dev`, and deploys `fetchlet.roundtrip.dev`, as
-Stillwind's site workflows do. The landing page has no animated diagram of the
-request flow yet, and several guide pages still carry sections for maintainers,
-such as the test notes of the framework pages, that belong in `docs/`.
+The landing page has no animated diagram of the request flow yet.

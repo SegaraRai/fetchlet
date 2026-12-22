@@ -21,9 +21,9 @@ lifetime, body and header budgets, invalid headers and statuses, future drop,
 ticket lifetime and app state transitions.
 
 The engine matrix uses real bundles: plain functions, Hono JSX, SvelteKit
-SSR and actions, the 23 Web API probes and host round trips, with a Node
-reference run on the same fixtures. Results apply to the recorded
-dependency versions, profile and fixtures.
+SSR and actions, the [Web API probes](../fixtures/probe/README.md) and host
+round trips, with a Node reference run on the same fixtures. Results apply to
+the recorded dependency versions, profile and fixtures.
 
 WPT and Test262 sources are stored with their licenses, pinned commits and
 hashes. CI detects new failures, timeouts, harness errors and improvements;

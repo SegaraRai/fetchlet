@@ -69,6 +69,7 @@ export default defineConfig({
       "tools/conformance/vite.config.ts",
       "tools/release/vite.config.ts",
       "tools/site-html/vite.config.ts",
+      "tools/workspace/vite.config.ts",
     ],
   },
   run: {

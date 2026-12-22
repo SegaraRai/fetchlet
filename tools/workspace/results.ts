@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
-import { root } from "./paths.ts";
+import { root, withoutLocalPaths } from "./paths.ts";
 import { run } from "./process.ts";
 
 /**
@@ -73,13 +73,18 @@ export function installedPackages(directory: string): Record<string, string> {
 /**
  * Writes `value` as JSON in the layout `vp fmt` gives it, so `check:format`
  * accepts the file and a rerun with the same outcomes leaves it unchanged.
+ * Strings are written without local paths, because these files are published.
  */
 export function writeJson(file: string, value: unknown): void {
   mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, JSON.stringify(value, null, 2) + "\n");
+  writeFileSync(file, JSON.stringify(value, portable, 2) + "\n");
   if (run("vp", ["fmt", file], { log: logPath("format.log") }) !== 0) {
     throw new Error(`vp fmt could not format ${file}; see results/logs/format.log`);
   }
+}
+
+function portable(_key: string, value: unknown): unknown {
+  return typeof value === "string" ? withoutLocalPaths(value) : value;
 }
 
 /** Writes a JSON result under `results/`, which the documentation reports from. */
@@ -91,7 +96,7 @@ export function writeResult(name: string, value: unknown): void {
 export function writeText(name: string, text: string): void {
   const file = resolve(root, "results", name);
   mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, text);
+  writeFileSync(file, withoutLocalPaths(text));
 }
 
 /** A log under `results/logs/`, which is not tracked. */
