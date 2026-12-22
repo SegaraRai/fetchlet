@@ -155,6 +155,9 @@ versioning:
 overrides:
   # Every package that asks for vite or vitest gets the versions Vite+ ships.
   vite@*: "catalog:"
+  # miniflare pins an older sharp. Two versions make pnpm install Waku twice, and the copy
+  # fetchlet/waku/context reads then has no current request.
+  sharp@^0.35.0: 0.35.6
 
 allowBuilds:
   core-js-pure: true
