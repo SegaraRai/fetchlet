@@ -67,14 +67,13 @@ let app = App::builder(Backend::quickjs())
     .spawn(options)
     .await?;
 
-let sum: i64 = app.call_args("add", (20, 22)).await?;
+let sum: i64 = app.call("add", (20, 22)).await?;
 let response = app.fetch(request).await?;
 app.shutdown().await?;
 ```
 
-- `call(export, &arg)` passes one Serde value and deserializes the return value.
-- `call_args(export, (a, b))` passes one argument for each element of a Serde
-  tuple, and `()` passes none.
+- `call(export, (a, b))` passes one argument for each element of a Serde tuple,
+  and `()` none, and deserializes the return value.
 - `call_json(export, &[...])` takes and returns `serde_json::Value`.
 - `fetch(request)` and `fetch_with_context(request, &ctx)` invoke the Fetch
   handler.
@@ -181,7 +180,7 @@ not reported.
 `code` and `stack`, the same on every engine:
 
 ```rust
-match app.call_args::<_, User>("load", (id,)).await {
+match app.call::<User>("load", (id,)).await {
     Err(Error::JavaScript(error)) if error.code.as_deref() == Some("NOT_FOUND") => None,
     result => Some(result?),
 }

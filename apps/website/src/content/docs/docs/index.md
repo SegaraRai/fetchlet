@@ -112,7 +112,7 @@ When you are ready to distribute your app, pack static assets into `assets.flpk`
 
 ## Calling JavaScript without HTTP
 
-You do not need an HTTP server to use fetchlet. `fetchlet::App` lets Rust invoke a Fetch handler directly or call any exported JavaScript function with Serde values (`app.call("transform", &input)`). See [Running JavaScript](/docs/rust/fetchlet).
+You do not need an HTTP server to use fetchlet. `fetchlet::App` lets Rust invoke a Fetch handler directly or call any exported JavaScript function with Serde values (`app.call("transform", (input,))`). See [Running JavaScript](/docs/rust/fetchlet).
 
 ## Next steps
 

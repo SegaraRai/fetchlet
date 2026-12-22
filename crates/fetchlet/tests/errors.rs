@@ -115,14 +115,14 @@ async fn failures_that_are_not_exceptions_have_their_own_kinds() -> anyhow::Resu
             );
         }
         for result in [
-            app.call_args::<_, String>("number", ()).await.map(drop),
+            app.call::<String>("number", ()).await.map(drop),
             app.call_json("unserializable", &[]).await.map(drop),
         ] {
             assert!(matches!(result, Err(Error::InvalidResult(_))), "{result:?}");
         }
         // Results are never read as failures.
-        assert_eq!(app.call_args::<_, String>("marked", ()).await?, "!{}");
-        assert_eq!(app.call_args::<_, String>("patched", ()).await?, "kept");
+        assert_eq!(app.call::<String>("marked", ()).await?, "!{}");
+        assert_eq!(app.call::<String>("patched", ()).await?, "kept");
     }
     Ok(())
 }

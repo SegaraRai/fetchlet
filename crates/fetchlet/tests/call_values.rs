@@ -130,7 +130,7 @@ async fn byte_arrays_in_results_cross_as_bytes() -> anyhow::Result<()> {
             Value::Null
         );
         // call reads the bytes where they were.
-        let raw: Vec<u8> = app.call("raw", &3).await?;
+        let raw: Vec<u8> = app.call("raw", (3,)).await?;
         assert_eq!(raw, [7, 7, 7]);
     }
     Ok(())
@@ -188,7 +188,7 @@ async fn handles_carry_bytes_and_context() -> anyhow::Result<()> {
         assert_eq!(output.bytes_at("").unwrap(), &b"handle"[..]);
         let call = Call::new("caller").context(Context::new().with(Caller("bob")));
         assert_eq!(handle.call_with(call).await?.into_value(), json!("bob"));
-        let raw: Vec<u8> = handle.call("raw", &2).await?;
+        let raw: Vec<u8> = handle.call("raw", (2,)).await?;
         assert_eq!(raw, [7, 7]);
         handle.shutdown().await?;
     }

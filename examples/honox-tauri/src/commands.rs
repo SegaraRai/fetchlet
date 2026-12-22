@@ -18,7 +18,7 @@ pub(crate) struct Greeting {
 pub(crate) async fn greet(webview: State<'_, Webview>, name: String) -> Result<Greeting, String> {
     webview
         .app()
-        .call("greet", &json!({ "name": name }))
+        .call("greet", (json!({ "name": name }),))
         .await
         .map_err(|error| {
             eprintln!("greet failed: {error:#}");

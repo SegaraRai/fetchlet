@@ -372,7 +372,7 @@ async fn a_panicking_observer_leaves_the_call_alone() -> anyhow::Result<()> {
                 panic!("an observer that panics");
             }))
             .await?;
-        assert_eq!(handle.call_args::<_, i64>("add", (1, 2)).await?, 3);
+        assert_eq!(handle.call::<i64>("add", (1, 2)).await?, 3);
         assert_eq!(handle.call_json("sequence", &[]).await?, 1);
         handle.shutdown().await?;
         assert_eq!(count.load(Ordering::Relaxed), 2);

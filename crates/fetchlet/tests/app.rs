@@ -22,7 +22,7 @@ fn app(backend: Backend) -> App {
 
 async fn contracts(backend: Backend) -> anyhow::Result<()> {
     let mut app = app(backend);
-    let value: serde_json::Value = app.call("echo", &json!({"name":"日本語😀"})).await?;
+    let value: serde_json::Value = app.call("echo", (json!({"name":"日本語😀"}),)).await?;
     assert_eq!(value, json!({"name":"日本語😀"}));
     assert!(matches!(
         app.call_json("fail", &[]).await,

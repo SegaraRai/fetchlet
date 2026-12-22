@@ -80,7 +80,7 @@ fn backends() -> Vec<Backend> {
 async fn engine_internals_are_not_guest_globals() -> anyhow::Result<()> {
     for backend in backends() {
         let mut app = app(backend);
-        let globals: Value = app.call("engineGlobals", &json!(null)).await?;
+        let globals: Value = app.call("engineGlobals", ()).await?;
         assert_eq!(
             globals,
             json!({ "deno": "undefined", "bootstrap": "undefined" })
@@ -96,7 +96,7 @@ async fn engine_internals_are_not_guest_globals() -> anyhow::Result<()> {
 async fn host_functions_are_claimed_once_by_the_bundle() -> anyhow::Result<()> {
     for backend in backends() {
         let mut app = app(backend);
-        let host: Value = app.call("host", &json!(null)).await?;
+        let host: Value = app.call("host", ()).await?;
         assert_eq!(
             host,
             json!({
@@ -117,7 +117,7 @@ async fn host_functions_are_claimed_once_by_the_bundle() -> anyhow::Result<()> {
 async fn array_buffer_transfer_rejects_impossible_lengths() -> anyhow::Result<()> {
     for backend in backends() {
         let mut app = app(backend);
-        let result: Value = app.call("transfer", &json!(1u64 << 42)).await?;
+        let result: Value = app.call("transfer", (1u64 << 42,)).await?;
         assert_eq!(
             result,
             json!({
@@ -138,9 +138,9 @@ async fn array_buffer_transfer_rejects_impossible_lengths() -> anyhow::Result<()
 #[tokio::test(flavor = "current_thread")]
 async fn v8_array_buffers_stay_below_the_size_that_aborts() -> anyhow::Result<()> {
     let mut app = app(Backend::v8());
-    let reserved: Value = app.call("reserve", &json!(1u64 << 30)).await?;
+    let reserved: Value = app.call("reserve", (1u64 << 30,)).await?;
     assert_eq!(reserved, json!(1u64 << 30));
-    let refused: Value = app.call("reserve", &json!(1u64 << 35)).await?;
+    let refused: Value = app.call("reserve", (1u64 << 35,)).await?;
     assert_eq!(refused, json!("RangeError"));
     Ok(())
 }
