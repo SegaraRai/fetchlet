@@ -95,7 +95,7 @@ Unexpected results: 0.
 | solidstart-axum-vite-dev     | 5 / 5   | 5 / 5   | 5 / 5   | @solidjs/start 2.2.5          | 161.0.8219.4  |
 | solid-axum                   | 12 / 12 | 12 / 12 | 12 / 12 | solid-js 2.0.6                | 161.0.8219.4  |
 | qwik-city-axum               | 12 / 12 | 12 / 12 | 12 / 12 | @builder.io/qwik-city 1.20.5  | 161.0.8219.4  |
-| waku-axum                    | 12 / 12 | 12 / 12 | 12 / 12 | waku 1.0.0-rc.5               | 159.0.8154.6  |
+| waku-axum                    | 12 / 12 | 12 / 12 | 12 / 12 | waku 1.0.0-rc.7               | 161.0.8219.4  |
 | vinext-axum                  | 12 / 12 | 12 / 12 | 12 / 12 | vinext 1.4.6                  | 161.0.8219.4  |
 | vanilla-axum                 | 17 / 17 | 17 / 17 | 17 / 17 | —                             | 161.0.8219.4  |
 | vanilla-axum-vite-dev        | 5 / 5   | 5 / 5   | 5 / 5   | —                             | 161.0.8219.4  |
