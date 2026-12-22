@@ -4,6 +4,7 @@
 //! `env.NAME`, sync or async, with JSON arguments and results that carry
 //! byte arrays, and channels in results.
 
+use std::collections::BTreeMap;
 use std::num::NonZeroUsize;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -11,7 +12,7 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use futures_util::FutureExt;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use fetchlet::{
@@ -473,6 +474,99 @@ async fn a_method_cannot_call_its_own_application() -> anyhow::Result<()> {
 }
 
 #[tokio::test]
+async fn typed_methods_take_and_return_values() -> anyhow::Result<()> {
+    #[derive(Serialize)]
+    struct User {
+        id: u64,
+        name: Option<String>,
+    }
+    const TYPED: &str = r#"
+        const { TYPED } = fetchlet.env;
+        const settle = async (call) => {
+          try {
+            return await call();
+          } catch (error) {
+            return [error instanceof TypeError, error.code ?? null, error.message];
+          }
+        };
+        globalThis.fetchletExports = {
+          values: async () => ({
+            promise: TYPED.get(1, null) instanceof Promise,
+            user: await TYPED.get(7, "Ada"),
+            unnamed: await TYPED.get(8, undefined),
+            none: [TYPED.count(), await TYPED.ready()],
+            bytes: TYPED.length(new Uint8Array([1, 2, 255])),
+          }),
+          errors: async () => [
+            await settle(() => TYPED.get("7", null)),
+            await settle(() => TYPED.get(7)),
+            await settle(() => TYPED.count(1)),
+            await settle(() => TYPED.length()),
+            await settle(() => TYPED.missing()),
+            await settle(() => TYPED.unencodable()),
+            await settle(() => TYPED.unencodableLater()),
+          ],
+        };
+    "#;
+    // JSON has no object keys that are arrays.
+    let keyed_by_array = || BTreeMap::from([(vec![1], 1)]);
+    for backend in backends() {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let counted = calls.clone();
+        let typed = Functions::new()
+            .typed("get", move |(id, name): (u64, Option<String>)| {
+                counted.fetch_add(1, Ordering::SeqCst);
+                async move { Ok(User { id, name }) }
+            })
+            .typed("ready", |()| async { Ok(true) })
+            .sync_typed("count", |()| Ok(3))
+            .sync_typed("length", |(bytes,): (Bytes,)| Ok(bytes.len()))
+            .sync_typed("missing", |()| {
+                Err::<(), _>(FunctionError::new("no such user").code("NOT_FOUND"))
+            })
+            .sync_typed("unencodable", move |()| Ok(keyed_by_array()))
+            .typed(
+                "unencodableLater",
+                move |()| async move { Ok(keyed_by_array()) },
+            );
+        let mut app = App::builder(backend)
+            .module(Module::new(TYPED))
+            .host_services(HostServices::new().functions("TYPED", typed))
+            .limits(limits())
+            .build()?;
+        assert_eq!(
+            app.call_json("values", &[]).await?,
+            json!({
+                "promise": true,
+                "user": { "id": 7, "name": "Ada" },
+                "unnamed": { "id": 8, "name": null },
+                "none": [3, true],
+                "bytes": 3,
+            })
+        );
+        let ran = calls.load(Ordering::SeqCst);
+        let invalid =
+            |method: &str| json!([true, null, format!("Invalid arguments for TYPED.{method}")]);
+        let unencodable = json!([false, "INVALID_RESULT", "invalid function result"]);
+        assert_eq!(
+            app.call_json("errors", &[]).await?,
+            json!([
+                invalid("get"),
+                invalid("get"),
+                invalid("count"),
+                invalid("length"),
+                [false, "NOT_FOUND", "no such user"],
+                unencodable,
+                unencodable,
+            ])
+        );
+        // Arguments that do not deserialize never reach the method.
+        assert_eq!(calls.load(Ordering::SeqCst), ran);
+    }
+    Ok(())
+}
+
+#[tokio::test]
 async fn invalid_bindings_fail_when_the_app_is_built_or_spawned() {
     let app = |hosts: HostServices| {
         App::builder(backends()[0])
@@ -482,7 +576,7 @@ async fn invalid_bindings_fail_when_the_app_is_built_or_spawned() {
     let then = Functions::new().method("then", |_| async { Ok(Value::Null) });
     let twice = Functions::new()
         .sync_method("run", |_| Ok(Value::Null))
-        .method("run", |_| async { Ok(Value::Null) });
+        .typed("run", |()| async { Ok(()) });
     for (hosts, expected) in [
         (
             HostServices::new().functions("A", then),

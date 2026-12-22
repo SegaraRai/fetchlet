@@ -66,8 +66,8 @@ impl FunctionRequest {
 
     /// The arguments as `T`, usually a tuple with one element per argument,
     /// or `Vec<Value>` for any number. A tuple needs exactly its number of
-    /// arguments; an argument JavaScript passes as `undefined` arrives as
-    /// `null`.
+    /// arguments, and `()` none; an argument JavaScript passes as `undefined`
+    /// arrives as `null`.
     ///
     /// An `ArrayBuffer` or view, such as a `Uint8Array`, anywhere in the
     /// arguments arrives as its bytes, without a JSON encoding: read it as
@@ -78,6 +78,13 @@ impl FunctionRequest {
     /// in JavaScript that names the method.
     pub fn args<T: DeserializeOwned>(&self) -> Result<T, FunctionError> {
         placed::deserialize(&self.args, &self.bytes)
+            .or_else(|error| match &self.args {
+                // serde reads `()` from null, not from an empty array.
+                Value::Array(args) if args.is_empty() => {
+                    T::deserialize(&Value::Null).map_err(|_| error)
+                }
+                _ => Err(error),
+            })
             .map_err(|error| FunctionError::arguments(error.to_string()))
     }
 

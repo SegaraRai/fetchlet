@@ -80,15 +80,14 @@ async fn main() -> anyhow::Result<()> {
   return { users };
 }`,
     rustFile: "server/main.rs",
-    rustCode: `use fetchlet::{FunctionRequest, Functions, HostServices};
+    rustCode: `use fetchlet::{Functions, HostServices};
 use fetchlet_http::Server;
-use serde_json::{Value, json};
+use serde_json::Value;
 
-let db = Functions::new().method("query", |req: FunctionRequest| async move {
-    let (sql, params): (String, Vec<Value>) = req.args()?;
-    let rows = run_query(&sql, &params).await?;
-    Ok(json!(rows))
-});
+let db = Functions::new().typed(
+    "query",
+    |(sql, params): (String, Vec<Value>)| async move { run_query(&sql, &params).await },
+);
 
 Server::new("build")
     .host_services(move || Ok(HostServices::new().functions("DB", db.clone())))

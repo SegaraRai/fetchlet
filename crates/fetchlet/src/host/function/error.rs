@@ -29,6 +29,8 @@ enum Kind {
     },
     /// The arguments did not deserialize; the detail stays in Rust.
     Arguments(String),
+    /// The result did not serialize; the detail stays in Rust.
+    Result(String),
     Host(Error),
     Panicked,
 }
@@ -60,6 +62,13 @@ impl FunctionError {
             kind: Kind::Arguments(detail),
         }
     }
+
+    /// A result that did not serialize.
+    pub(super) fn result(detail: String) -> Self {
+        Self {
+            kind: Kind::Result(detail),
+        }
+    }
 }
 
 #[cfg(any(
@@ -85,6 +94,9 @@ impl FunctionError {
             }
             Kind::Arguments(_) => {
                 serde_json::json!({ "kind": "arguments", "code": "INVALID_ARGUMENTS", "message": "invalid arguments" })
+            }
+            Kind::Result(_) => {
+                serde_json::json!({ "code": "INVALID_RESULT", "message": "invalid function result" })
             }
             Kind::Host(error) => {
                 serde_json::json!({ "code": error.code(), "message": error.guest_message() })
@@ -113,6 +125,7 @@ impl fmt::Display for FunctionError {
             } => write!(formatter, "{code}: {message}"),
             Kind::Application { message, .. } => formatter.write_str(message),
             Kind::Arguments(detail) => write!(formatter, "invalid arguments: {detail}"),
+            Kind::Result(detail) => write!(formatter, "invalid result: {detail}"),
             Kind::Host(error) => error.fmt(formatter),
             Kind::Panicked => formatter.write_str("host function panicked"),
         }

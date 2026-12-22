@@ -1,8 +1,10 @@
 use std::fmt;
 
 use bytes::Bytes;
+use serde::Serialize;
 use serde_json::Value;
 
+use super::FunctionError;
 use crate::host::{GuestEnd, pair};
 use crate::placed::{self, Placed};
 use crate::{ChannelEnd, Limits, Result};
@@ -43,6 +45,13 @@ impl FunctionResponse {
             bytes: Vec::new(),
             channels: Vec::new(),
         }
+    }
+
+    /// The JSON of a typed method's result.
+    pub(super) fn serialize(result: &impl Serialize) -> std::result::Result<Self, FunctionError> {
+        serde_json::to_value(result)
+            .map(Self::new)
+            .map_err(|error| FunctionError::result(error.to_string()))
     }
 
     /// Put `bytes` at `pointer`, a JSON Pointer into the value such as

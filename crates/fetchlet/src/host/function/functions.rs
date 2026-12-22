@@ -3,6 +3,9 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+
 use super::{FunctionError, FunctionRequest, FunctionResponse};
 
 /// The future of an async method of a [`Functions`] binding.
@@ -21,7 +24,19 @@ type SyncMethod = dyn Fn(FunctionRequest) -> Result<FunctionResponse, FunctionEr
 /// result is a JSON value, which JavaScript receives parsed, and may carry
 /// byte arrays and channels at positions inside it ([`FunctionResponse`]).
 ///
-/// A method returns any type that converts into a [`FunctionResponse`],
+/// ```ignore
+/// let db = Functions::new()
+///     .typed("get", |(id,): (u64,)| async move { Ok(find_user(id).await?) })
+///     .sync_typed("escape", |(text,): (String,)| Ok(escape(&text)));
+/// ```
+///
+/// [`typed`](Self::typed) and [`sync_typed`](Self::sync_typed) take the
+/// arguments as a deserialized value and return a serializable one.
+/// [`method`](Self::method) and [`sync_method`](Self::sync_method) take the
+/// [`FunctionRequest`], for the invocation's `Context`, and can return byte
+/// arrays and channels.
+///
+/// The latter two return any type that converts into a [`FunctionResponse`],
 /// such as `serde_json::Value` or `bytes::Bytes`. A method that only fails
 /// names its result type, as in `Err::<Value, _>(error)`.
 ///
@@ -56,6 +71,51 @@ pub(crate) enum Method {
 impl Functions {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Add an async method from its arguments to its result. JavaScript's
+    /// call returns a Promise of the result.
+    ///
+    /// `A` is a tuple with one element per argument, or `()` for none, read
+    /// as [`FunctionRequest::args`] reads it; `method` does not run for
+    /// arguments that do not deserialize. The result is sent as the JSON
+    /// that serde makes of it, so bytes in it become an array of numbers:
+    /// return them from [`method`](Self::method) instead. A result that has
+    /// no JSON form fails the call with the code `INVALID_RESULT`.
+    pub fn typed<A, F, Fut, R>(self, name: impl Into<String>, method: F) -> Self
+    where
+        A: DeserializeOwned,
+        F: Fn(A) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = Result<R, FunctionError>> + Send + 'static,
+        R: Serialize,
+    {
+        self.insert(
+            name.into(),
+            Method::Async(Arc::new(move |request| match request.args() {
+                Ok(args) => {
+                    let future = method(args);
+                    Box::pin(async move { FunctionResponse::serialize(&future.await?) })
+                }
+                Err(error) => Box::pin(std::future::ready(Err(error))),
+            })),
+        )
+    }
+
+    /// Add a sync method from its arguments to its result, which cross as
+    /// those of [`typed`](Self::typed). JavaScript's call returns the result,
+    /// and waits for it as for a [`sync_method`](Self::sync_method).
+    pub fn sync_typed<A, F, R>(self, name: impl Into<String>, method: F) -> Self
+    where
+        A: DeserializeOwned,
+        F: Fn(A) -> Result<R, FunctionError> + Send + Sync + 'static,
+        R: Serialize,
+    {
+        self.insert(
+            name.into(),
+            Method::Sync(Arc::new(move |request| {
+                FunctionResponse::serialize(&method(request.args()?)?)
+            })),
+        )
     }
 
     /// Add an async method. JavaScript's call returns a Promise of its result.

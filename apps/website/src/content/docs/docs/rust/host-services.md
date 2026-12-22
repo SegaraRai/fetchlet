@@ -68,22 +68,16 @@ as the transport ([Outbound networking](/docs/rust/fetchlet-net)).
 `env` so JavaScript can call Rust without constructing an HTTP `Request`:
 
 ```rust
-use fetchlet::{FunctionError, FunctionRequest, Functions, HostServices};
-use serde_json::{Value, json};
+use fetchlet::{FunctionError, Functions, HostServices};
+use serde_json::Value;
 
 let db = Functions::new()
-    .method("query", |request: FunctionRequest| async move {
-        let (sql, params): (String, Vec<Value>) = request.args()?;
-        let user = request.context().get::<User>();
-        let rows = run(user, &sql, &params)
+    .typed("query", |(sql, params): (String, Vec<Value>)| async move {
+        run(&sql, &params)
             .await
-            .map_err(|error| FunctionError::new(error.to_string()).code("QUERY_FAILED"))?;
-        Ok(json!(rows))
+            .map_err(|error| FunctionError::new(error.to_string()).code("QUERY_FAILED"))
     })
-    .sync_method("escape", |request: FunctionRequest| {
-        let (text,): (String,) = request.args()?;
-        Ok(json!(escape(&text)))
-    });
+    .sync_typed("escape", |(text,): (String,)| Ok(escape(&text)));
 
 let hosts = HostServices::new().functions("DB", db);
 ```
@@ -93,11 +87,29 @@ const rows = await env.DB.query("select 1", []);
 const quoted = env.DB.escape(name);
 ```
 
+`typed` and `sync_typed` deserialize the arguments into a tuple, one element per
+argument, or `()` for none, and serialize the result with Serde. Use `method`
+and `sync_method` when a function needs the whole `FunctionRequest`, such as the
+trusted `Context`, or returns raw bytes or channels:
+
+```rust
+use fetchlet::{FunctionRequest, Functions};
+use serde_json::json;
+
+let account = Functions::new().method("orders", |request: FunctionRequest| async move {
+    let (limit,): (u32,) = request.args()?;
+    let user = request.context().get::<User>();
+    Ok(json!(orders(user, limit).await?))
+});
+```
+
 - **Values and binary data:** arguments and results are JSON (bounded by
   `Limits::bridge_message_bytes`). Any `ArrayBuffer` or view (`Uint8Array`, Node
   `Buffer`) transfers directly as raw bytes without JSON encoding, and
-  deserializes into `Vec<u8>` or `bytes::Bytes`. Return raw bytes directly or
-  embed them inside JSON with `FunctionResponse::bytes_at`.
+  deserializes into `Vec<u8>` or `bytes::Bytes`. From `method` or
+  `sync_method`, return raw bytes directly or embed them inside JSON with
+  `FunctionResponse::bytes_at`; a `Vec<u8>` returned from `typed` becomes an
+  array of numbers.
 - **Returning channels:** `FunctionResponse::channel_at(pointer, request.limits())`
   attaches a live `HostChannel` inside the return value:
 
@@ -125,7 +137,8 @@ socket.addEventListener("message", (event) => console.log(event.data));
   in-memory work.
 - **Errors:** invalid arguments throw a `TypeError` (hiding Serde internals);
   `FunctionError::new(msg).code(code)` arrives as a JS `Error` with `code`;
-  panics fail the call with `PANICKED` without crashing the instance.
+  a typed result that Serde cannot encode as JSON fails the call with
+  `INVALID_RESULT`, and a panic with `PANICKED`, without crashing the instance.
 - **Context & limits:** read the trusted `Context` via `request.context()`.
   Calling the same `AppHandle` recursively fails with `Error::Reentrant`.
   `Limits::function_calls` caps calls per invocation.
