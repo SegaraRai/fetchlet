@@ -4,7 +4,8 @@
 //! once so that the termination can unwind instead of ending the process.
 //! `ArrayBuffer` backing stores live outside the managed heap, so an array
 //! buffer allocator counts them against `array_buffer_limit_bytes` and
-//! refuses past it, which JavaScript sees as a catchable `RangeError`.
+//! refuses past it, which JavaScript sees as a catchable `RangeError`. The
+//! allocator also caps each buffer below the size at which V8 aborts.
 
 use std::alloc::{self, Layout};
 use std::ffi::c_void;
@@ -22,28 +23,29 @@ use crate::execution::{Interrupt, StopReason};
 /// reports as a fatal error.
 const MIN_HEADROOM: usize = 8 << 20;
 
+/// The largest `ArrayBuffer`. V8 ends the process when external memory grows
+/// by 32 GiB at once (`--external-memory-max-reasonable-size`), which a host
+/// that overcommits memory or has enough of it would let a script reach.
+const MAX_ARRAY_BUFFER: usize = (32 << 30) - 1;
+
 /// The isolate's creation parameters for the heap limit `heap` and
-/// `options`' array buffer limit, or None to keep deno_core's defaults.
-pub(super) fn create_params(heap: Option<usize>, options: &V8Options) -> Option<v8::CreateParams> {
-    let buffers = options.array_buffer_limit_bytes.or(heap);
-    if heap.is_none() && buffers.is_none() {
-        return None;
-    }
+/// `options`' array buffer limit.
+pub(super) fn create_params(heap: Option<usize>, options: &V8Options) -> v8::CreateParams {
     let mut params = v8::CreateParams::default();
     if let Some(max) = heap {
         params = params.heap_limits(0, max);
     }
-    if let Some(limit) = buffers {
-        let budget = Arc::new(ArrayBufferBudget {
-            used: AtomicUsize::new(0),
-            limit,
-        });
-        // SAFETY: the handle is a leaked `Arc` that `VTABLE.drop` releases
-        // once V8 drops the allocator, and the vtable expects that type.
-        let allocator = unsafe { v8::new_rust_allocator(Arc::into_raw(budget), &VTABLE) };
-        params = params.array_buffer_allocator(allocator.make_shared());
-    }
-    Some(params)
+    let budget = Arc::new(ArrayBufferBudget {
+        used: AtomicUsize::new(0),
+        limit: options
+            .array_buffer_limit_bytes
+            .or(heap)
+            .unwrap_or(usize::MAX),
+    });
+    // SAFETY: the handle is a leaked `Arc` that `VTABLE.drop` releases
+    // once V8 drops the allocator, and the vtable expects that type.
+    let allocator = unsafe { v8::new_rust_allocator(Arc::into_raw(budget), &VTABLE) };
+    params.array_buffer_allocator(allocator.make_shared())
 }
 
 /// Stop the isolate when it nears the heap limit `heap`.
@@ -138,13 +140,16 @@ unsafe extern "C" fn drop_budget(budget: *const ArrayBufferBudget) {
     drop(unsafe { Arc::from_raw(budget) });
 }
 
+unsafe extern "C" fn max_allocation_size(_budget: &ArrayBufferBudget) -> usize {
+    MAX_ARRAY_BUFFER
+}
+
 static VTABLE: v8::RustAllocatorVtable<ArrayBufferBudget> = v8::RustAllocatorVtable {
     allocate,
     allocate_uninitialized,
     free,
     drop: drop_budget,
-    // The budget refuses allocations itself; V8 keeps its own per-buffer maximum.
-    max_allocation_size: None,
+    max_allocation_size: Some(max_allocation_size),
 };
 
 #[cfg(test)]

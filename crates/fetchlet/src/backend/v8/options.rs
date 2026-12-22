@@ -14,7 +14,9 @@ pub struct V8Options {
     pub worker_stack_bytes: Option<usize>,
     /// The bytes of `ArrayBuffer` storage, which lives outside the managed
     /// heap, a caller budget. An allocation past it throws a `RangeError`.
-    /// None uses `Limits::heap_bytes`, and without either it is unlimited.
+    /// None uses `Limits::heap_bytes`, and without either the total is
+    /// unlimited. One buffer is always smaller than 32 GiB, where V8 would
+    /// end the process.
     ///
     /// The managed heap itself is bounded by `Limits::heap_bytes`, at least
     /// [`MIN_V8_HEAP_LIMIT_BYTES`]. Near it the isolate is stopped, the call

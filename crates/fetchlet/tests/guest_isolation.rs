@@ -28,6 +28,13 @@ globalThis.fetchletExports = {
     deno: typeof globalThis.Deno,
     bootstrap: typeof globalThis.__bootstrap,
   }),
+  reserve: (maxByteLength) => {
+    try {
+      return new ArrayBuffer(0, { maxByteLength }).maxByteLength;
+    } catch (caught) {
+      return caught.name;
+    }
+  },
   transfer: (length) => {
     const source = new Uint8Array([1, 2, 3, 4]).buffer;
     let error = null;
@@ -121,5 +128,19 @@ async fn array_buffer_transfer_rejects_impossible_lengths() -> anyhow::Result<()
             })
         );
     }
+    Ok(())
+}
+
+/// V8 ends the process when a buffer of 32 GiB is accounted for, so no buffer
+/// may become that large, even without any limit configured. Reserving address
+/// space, unlike allocating, succeeds on hosts without that much memory.
+#[cfg(feature = "v8")]
+#[tokio::test(flavor = "current_thread")]
+async fn v8_array_buffers_stay_below_the_size_that_aborts() -> anyhow::Result<()> {
+    let mut app = app(Backend::v8());
+    let reserved: Value = app.call("reserve", &json!(1u64 << 30)).await?;
+    assert_eq!(reserved, json!(1u64 << 30));
+    let refused: Value = app.call("reserve", &json!(1u64 << 35)).await?;
+    assert_eq!(refused, json!("RangeError"));
     Ok(())
 }

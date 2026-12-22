@@ -168,7 +168,7 @@ impl V8Runtime {
     ) -> Result<Self> {
         let mut runtime = JsRuntime::new(RuntimeOptions {
             extensions: vec![fetchlet_host::init()],
-            create_params: heap::create_params(heap, options),
+            create_params: Some(heap::create_params(heap, options)),
             ..Default::default()
         });
         heap::watch(&mut runtime, heap, interrupt.clone());
