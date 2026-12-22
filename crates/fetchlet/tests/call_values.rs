@@ -147,7 +147,7 @@ async fn a_result_can_be_a_byte_array() -> anyhow::Result<()> {
         assert_eq!(output.deserialize::<Bytes>()?, Bytes::from_static(b"bytes"));
         // A result that is not JSON still fails.
         let error = app.call_json("nothing", &[]).await.unwrap_err();
-        assert!(matches!(error, Error::JavaScript(_)), "{error:?}");
+        assert!(matches!(error, Error::InvalidResult(_)), "{error:?}");
     }
     Ok(())
 }

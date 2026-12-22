@@ -240,6 +240,46 @@
 			error: write("error")
 		});
 	}
+	// js-src/host-bridge/failure.ts
+	/** A failure of the call itself, not an exception the application threw. */
+	var CallFailure = class extends TypeError {
+		kind;
+		constructor(kind, message) {
+			super(message);
+			this.kind = kind;
+		}
+	};
+	/** The string at `key`; a getter that throws counts as none. */
+	function readText(value, key) {
+		try {
+			const text = value[key];
+			return typeof text === "string" ? text : void 0;
+		} catch {
+			return;
+		}
+	}
+	function toText(value) {
+		try {
+			return String(value);
+		} catch {
+			return "an exception that does not convert to a string";
+		}
+	}
+	/** The failure as JSON behind a mark that no JSON text starts with. */
+	function describeFailure(reason) {
+		if (reason instanceof CallFailure) return `!${JSON.stringify({
+			kind: reason.kind,
+			message: reason.message
+		})}`;
+		const thrown = typeof reason === "object" && reason !== null || typeof reason === "function" ? reason : {};
+		return `!${JSON.stringify({
+			kind: "exception",
+			name: readText(thrown, "name"),
+			message: readText(thrown, "message") ?? toText(reason),
+			code: readText(thrown, "code"),
+			stack: readText(thrown, "stack")
+		})}`;
+	}
 	// js-src/host-bridge/host-bodies.ts
 	const pendingReads = /* @__PURE__ */ new Map();
 	const wholeReads = /* @__PURE__ */ new WeakMap();
@@ -838,7 +878,7 @@
 	*/
 	function callResult(result) {
 		const { json, parts } = encodeWithBytes(result, true);
-		if (json === void 0) throw new TypeError("Result is not JSON serializable");
+		if (json === void 0) throw new CallFailure("invalidResult", "the result is not JSON serializable");
 		const layout = storeParts(parts);
 		return layout === null ? `{"value":${json}}` : `{"value":${json},"bytes":${JSON.stringify(layout)}}`;
 	}
@@ -852,9 +892,9 @@
 		responseBodyRegistry.beginCall(streamResponseBody === true);
 		channelRegistry.closeAll();
 		try {
-			if (!Object.hasOwn(exports, exportName)) throw new TypeError("Unknown function");
+			if (!Object.hasOwn(exports, exportName)) throw new CallFailure("unknownExport", exportName);
 			const exportedFunction = exports[exportName];
-			if (typeof exportedFunction !== "function") throw new TypeError("Unknown function");
+			if (typeof exportedFunction !== "function") throw new CallFailure("unknownExport", exportName);
 			placeArguments(argumentsList, places);
 			if (streamResponseBody === true) {
 				const request = argumentsList[0];
@@ -881,7 +921,7 @@
 			}
 			if (resultBytes) return callResult(result);
 			const serializedResult = JSON.stringify(result);
-			if (serializedResult === void 0) throw new TypeError("Result is not JSON serializable");
+			if (serializedResult === void 0) throw new CallFailure("invalidResult", "the result is not JSON serializable");
 			if (streamResponseBody === true) {
 				const bodyOpen = responseBodyRegistry.retain(result?.stream);
 				const connectionOpen = channelRegistry.retain(result?.upgrade);
@@ -976,7 +1016,8 @@
 		value: Object.freeze({
 			call: invokeExport,
 			responseBody: invokeResponseBody,
-			connection: invokeConnection
+			connection: invokeConnection,
+			describeFailure
 		}),
 		writable: false,
 		configurable: false

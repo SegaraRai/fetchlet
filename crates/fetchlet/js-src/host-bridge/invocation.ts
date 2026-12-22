@@ -2,6 +2,7 @@
 
 import { backgroundRegistry } from "./background.ts";
 import { channelRegistry } from "./channels.ts";
+import { CallFailure } from "./failure.ts";
 import { hostBodyStream } from "./host-bodies.ts";
 import { dispatch, putBytes, takeBytes } from "./host.ts";
 import { encodeWithBytes, lentChannel, placeAt, storeParts } from "./places.ts";
@@ -69,7 +70,7 @@ function placeArguments(argumentsList: unknown[], places: CallPlaces): void {
 function callResult(result: unknown): string {
   const { json, parts } = encodeWithBytes(result, true);
   if (json === undefined) {
-    throw new TypeError("Result is not JSON serializable");
+    throw new CallFailure("invalidResult", "the result is not JSON serializable");
   }
   // The buffer is stored last, right before the result carries its handle.
   const layout = storeParts(parts);
@@ -105,12 +106,12 @@ export async function invokeExport(
 
   try {
     if (!Object.hasOwn(exports, exportName)) {
-      throw new TypeError("Unknown function");
+      throw new CallFailure("unknownExport", exportName);
     }
 
     const exportedFunction = exports[exportName];
     if (typeof exportedFunction !== "function") {
-      throw new TypeError("Unknown function");
+      throw new CallFailure("unknownExport", exportName);
     }
     placeArguments(argumentsList, places);
 
@@ -149,7 +150,7 @@ export async function invokeExport(
     const serializedResult = JSON.stringify(result);
 
     if (serializedResult === undefined) {
-      throw new TypeError("Result is not JSON serializable");
+      throw new CallFailure("invalidResult", "the result is not JSON serializable");
     }
 
     // Only the body or the upgrade the result hands to the host stays open

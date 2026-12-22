@@ -1,5 +1,5 @@
 use crate::wire::{InlineBytes, WireRequest, WireResponse};
-use crate::{Error, Instance, Limits, Request, Response, Result};
+use crate::{Error, Instance, JsError, Limits, Request, Response, Result};
 
 /// Low-level Fetch adapter; prefer App for managed deadlines and host services.
 pub struct FetchApp<I> {
@@ -16,9 +16,13 @@ impl<I: Instance> FetchApp<I> {
             .instance
             .call_json(&self.export, &[input])
             .await
-            .map_err(|error| Error::JavaScript(error.to_string()))?;
+            .map_err(|error| {
+                error
+                    .downcast::<Error>()
+                    .unwrap_or_else(|error| Error::from(JsError::new(error.to_string())))
+            })?;
         let response: WireResponse = serde_json::from_value(value)
-            .map_err(|error| Error::InvalidRequest(error.to_string()))?;
+            .map_err(|error| Error::InvalidResult(format!("not a Fetch response: {error}")))?;
         response.into_http(&limits, &mut InlineBytes)
     }
 }

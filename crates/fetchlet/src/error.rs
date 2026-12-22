@@ -1,4 +1,4 @@
-use crate::LimitKind;
+use crate::{JsError, LimitKind};
 
 /// Failures at the Rust/JavaScript execution and host-service boundaries.
 #[derive(Debug, thiserror::Error)]
@@ -18,8 +18,17 @@ pub enum Error {
     DeadlineExceeded,
     #[error("instance cannot be reused after an interrupted or unfinished call")]
     InstanceUnavailable,
+    /// JavaScript threw, while the module loaded or in a call.
     #[error("JavaScript execution failed: {0}")]
-    JavaScript(String),
+    JavaScript(Box<JsError>),
+    /// The module exports no function of this name.
+    #[error("the application exports no function named {0:?}")]
+    UnknownExport(String),
+    /// A function returned what its caller cannot read: a value that is not
+    /// JSON, does not deserialize into the requested type, or is no Fetch
+    /// response.
+    #[error("invalid result: {0}")]
+    InvalidResult(String),
     #[error("application worker is closed")]
     WorkerClosed,
     #[error("application worker failed: {0}")]
@@ -54,6 +63,8 @@ impl Error {
             Self::DeadlineExceeded => "invocation deadline exceeded",
             Self::InstanceUnavailable => "instance is unavailable",
             Self::JavaScript(_) => "JavaScript execution failed",
+            Self::UnknownExport(_) => "unknown application function",
+            Self::InvalidResult(_) => "invalid application result",
             Self::Transport(_) => "host transport failed",
             Self::WorkerClosed => "application worker is closed",
             Self::WorkerFailed(_) => "application worker failed",
@@ -79,6 +90,8 @@ impl Error {
             Self::DeadlineExceeded => "DEADLINE_EXCEEDED",
             Self::InstanceUnavailable => "INSTANCE_UNAVAILABLE",
             Self::JavaScript(_) => "JAVASCRIPT",
+            Self::UnknownExport(_) => "UNKNOWN_EXPORT",
+            Self::InvalidResult(_) => "INVALID_RESULT",
             Self::Transport(_) => "TRANSPORT",
             Self::WorkerClosed => "WORKER_CLOSED",
             Self::WorkerFailed(_) => "WORKER_FAILED",
@@ -89,6 +102,12 @@ impl Error {
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
+
+impl From<JsError> for Error {
+    fn from(error: JsError) -> Self {
+        Self::JavaScript(Box::new(error))
+    }
+}
 
 #[cfg(fetchlet_web)]
 impl From<fetchlet_web::Error> for Error {
@@ -116,7 +135,9 @@ mod tests {
             Error::InvocationClosed,
             Error::DeadlineExceeded,
             Error::InstanceUnavailable,
-            Error::JavaScript("secret stack".into()),
+            Error::from(JsError::new("secret stack")),
+            Error::UnknownExport("secret name".into()),
+            Error::InvalidResult("secret value".into()),
             Error::WorkerClosed,
             Error::WorkerFailed("secret panic".into()),
             Error::Transport("secret upstream".into()),

@@ -112,14 +112,16 @@ pub(crate) const LOOP_STEP: &str = include_str!("../../js/event-loop.js");
 #[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
 pub(crate) const FLUSH_REJECTIONS: &str = "globalThis.__fetchletFlushRejections?.()";
 
-/// An invocation expression whose Promise the host observes, so its own
-/// rejection, which the host reports as the call's error, is not also an
-/// unhandled rejection in JavaScript.
+/// An invocation expression whose Promise resolves to a description of the
+/// failure (`execution::settled` reads it) instead of rejecting. The host
+/// reports the failure as the call's error, so it is not also an unhandled
+/// rejection in JavaScript.
 #[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
 pub(crate) fn observed(expression: &str) -> String {
     let expression = expression.trim_end().trim_end_matches(';');
     format!(
-        "((promise) => {{ promise.then(undefined, () => {{}}); return promise; }})({expression})"
+        "(async () => {{ try {{ return await ({expression}); }} \
+         catch (error) {{ return globalThis.__fetchletInvocation.describeFailure(error); }} }})()"
     )
 }
 

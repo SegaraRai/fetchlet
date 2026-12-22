@@ -7,13 +7,13 @@ use deno_error::JsErrorBox;
 use serde_json::Value;
 
 use super::{V8Options, heap};
-use crate::Instance;
 use crate::backend::{Check, CodeCache, Script};
 use crate::bridge::GuestLink;
 use crate::execution::{
     FLUSH_REJECTIONS, HOST_BOOTSTRAP, Interrupt, Interrupted, LOOP_STEP, LoopState, PRELUDE,
-    SEAL_HOST, WakeSignal, invocation, observed,
+    SEAL_HOST, WakeSignal, described, invocation, observed, settled,
 };
+use crate::{Error, Instance, JsError};
 
 /// The engine name compiled code is cached under.
 const ENGINE: &str = "v8";
@@ -33,7 +33,7 @@ fn execute_script(
     let Some(cache) = cache else {
         runtime
             .execute_script(name, source.to_owned())
-            .map_err(|error| anyhow!("{error}"))?;
+            .map_err(|error| reported(*error))?;
         return Ok(());
     };
     let cached = cache.get(ENGINE, script);
@@ -78,24 +78,52 @@ fn execute_script(
         let exception = tc
             .exception()
             .ok_or_else(|| anyhow!("{name} did not compile"))?;
-        return Err(anyhow!(
-            "{}",
-            deno_core::error::exception_to_err(tc, exception, false, false)
-        ));
+        return Err(thrown(tc, exception));
     };
     if compiled.run(tc).is_none() {
         let exception = tc
             .exception()
             .ok_or_else(|| anyhow!("{name} was terminated"))?;
-        return Err(anyhow!(
-            "{}",
-            deno_core::error::exception_to_err(tc, exception, false, false)
-        ));
+        return Err(thrown(tc, exception));
     }
     if !consumed && let Some(data) = compiled.get_unbound_script(tc).create_code_cache() {
         cache.put(ENGINE, script, &data);
     }
     Ok(())
+}
+
+/// The exception a script threw, described as an invocation's is, or by
+/// deno_core before the bridge is evaluated.
+fn thrown(scope: &mut v8::PinScope<'_, '_>, exception: v8::Local<'_, v8::Value>) -> anyhow::Error {
+    let exception = v8::Local::new(scope, exception);
+    if let Some(description) = describe(scope, exception) {
+        return described(&description).into();
+    }
+    reported(*deno_core::error::exception_to_err(
+        scope, exception, false, false,
+    ))
+}
+
+fn describe<'s>(
+    scope: &mut v8::PinScope<'s, '_>,
+    exception: v8::Local<'s, v8::Value>,
+) -> Option<String> {
+    let global = scope.get_current_context().global(scope);
+    let name = v8::String::new(scope, "__fetchletInvocation")?;
+    let invocation = global.get(scope, name.into())?.to_object(scope)?;
+    let name = v8::String::new(scope, "describeFailure")?;
+    let describe = invocation.get(scope, name.into())?;
+    let describe = v8::Local::<v8::Function>::try_from(describe).ok()?;
+    let description = describe.call(scope, invocation.into(), &[exception])?;
+    Some(description.to_rust_string_lossy(scope))
+}
+
+/// An exception deno_core caught.
+fn reported(error: deno_core::error::JsError) -> anyhow::Error {
+    let mut exception = JsError::new(error.message.unwrap_or(error.exception_message));
+    exception.name = error.name;
+    exception.stack = error.stack;
+    Error::from(exception).into()
 }
 
 pub(super) struct V8Runtime {
@@ -332,7 +360,7 @@ impl V8Runtime {
             if let Some(json) = result {
                 self.flush_rejections();
                 self.reusable = true;
-                return Ok(serde_json::from_str(&json?)?);
+                return settled(&json?);
             }
             let state = self
                 .runtime

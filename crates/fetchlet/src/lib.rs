@@ -6,6 +6,7 @@ mod error;
 mod execution;
 mod fetch;
 mod host;
+mod js_error;
 mod limit_kind;
 mod placed;
 mod reentry;
@@ -46,6 +47,7 @@ pub use host::{
     transport_fn, websocket_fn,
 };
 pub use http;
+pub use js_error::JsError;
 pub use limit_kind::LimitKind;
 pub use requirements::Requirements;
 pub use worker::{AppHandle, CancelledCalls, HeldConnection, Instances, PoolState, WorkerOptions};

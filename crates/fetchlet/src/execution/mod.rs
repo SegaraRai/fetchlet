@@ -3,6 +3,8 @@ mod timeout;
 
 #[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
 mod interrupt;
+#[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+mod outcome;
 #[cfg(any(
     feature = "boa",
     feature = "quickjs",
@@ -23,6 +25,8 @@ pub(crate) use timeout::{deadline_after, with_deadline};
 pub(crate) use interrupt::StopReason;
 #[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
 pub(crate) use interrupt::{Interrupt, Interrupted};
+#[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
+pub(crate) use outcome::{described, execution_error, settled};
 #[cfg(any(feature = "boa", feature = "quickjs", feature = "v8"))]
 pub(crate) use scheduler::LoopState;
 #[cfg(any(

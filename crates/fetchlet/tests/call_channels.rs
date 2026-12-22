@@ -162,7 +162,7 @@ async fn lending_needs_the_channel_views() -> anyhow::Result<()> {
         let mut channel = call.channel(app.limits());
         let error = app.call_with(call).await.unwrap_err();
         assert!(
-            matches!(&error, Error::JavaScript(message) if message.contains("Web API profile")),
+            matches!(&error, Error::JavaScript(error) if error.message.contains("Web API profile")),
             "{error}"
         );
         // The channel ended with the failed call.

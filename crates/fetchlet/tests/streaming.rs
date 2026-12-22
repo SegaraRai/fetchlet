@@ -276,7 +276,7 @@ async fn a_stream_error_reaches_the_body_consumer() -> anyhow::Result<()> {
         assert_eq!(frames.len(), 2);
         assert_eq!(frames[0].as_ref().unwrap().as_ref(), b"ok;");
         assert!(
-            matches!(&frames[1], Err(Error::JavaScript(message)) if message.contains("stream failure"))
+            matches!(&frames[1], Err(Error::JavaScript(error)) if error.message.contains("stream failure"))
         );
         assert_eq!(number(&handle, "sequence").await?, 1);
         assert_eq!(

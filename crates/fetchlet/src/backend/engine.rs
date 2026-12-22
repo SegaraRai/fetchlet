@@ -4,8 +4,8 @@ use serde_json::Value;
 
 use super::{Backend, CodeCache, Startup};
 use crate::bridge::GuestLink;
-use crate::execution::Interrupted;
-use crate::{Error, Instance, Limits, Module, Result};
+use crate::execution::execution_error;
+use crate::{Instance, Limits, Module, Result};
 
 pub(crate) enum Engine {
     #[cfg(feature = "quickjs")]
@@ -39,19 +39,7 @@ impl Engine {
             #[cfg(feature = "v8")]
             Backend::V8(options) => super::V8::with_host(&startup, host, options).map(Self::V8),
         };
-        // An unmet requirement keeps its own error; anything else the
-        // engine reported while starting is JavaScript's.
-        result.map_err(|error| {
-            let error = match error.downcast::<Interrupted>() {
-                Ok(interrupted) => return interrupted.into(),
-                Err(error) => error,
-            };
-            match error.downcast::<Error>() {
-                Ok(error @ Error::Configuration(_)) => error,
-                Ok(error) => Error::JavaScript(error.to_string()),
-                Err(error) => Error::JavaScript(error.to_string()),
-            }
-        })
+        result.map_err(execution_error)
     }
 
     /// The engine of `backend` in a child process, which reaches the host

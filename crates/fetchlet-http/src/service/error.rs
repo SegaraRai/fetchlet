@@ -60,6 +60,25 @@ impl Error {
         }
     }
 
+    /// The message for a log on the Rust side, with the stack of a
+    /// JavaScript exception below it.
+    #[cfg(all(feature = "axum", fetchlet_engine))]
+    pub(crate) fn log_text(&self) -> String {
+        let text = self.to_string();
+        let Self::Execution(fetchlet::Error::JavaScript(exception)) = self else {
+            return text;
+        };
+        let Some(stack) = &exception.stack else {
+            return text;
+        };
+        // V8 repeats the name and message as the stack's first line.
+        let frames = stack
+            .strip_prefix(&exception.to_string())
+            .unwrap_or(stack)
+            .trim_matches('\n');
+        format!("{text}\n{frames}")
+    }
+
     /// A general HTTP response; details stay with the Rust error.
     pub fn response(&self) -> Response<fetchlet::Body> {
         let status = self.status_code();
@@ -173,7 +192,7 @@ mod tests {
                 StatusCode::INTERNAL_SERVER_ERROR,
             ),
             (
-                Execution::JavaScript("TypeError".into()),
+                Execution::from(fetchlet::JsError::new("TypeError")),
                 StatusCode::INTERNAL_SERVER_ERROR,
             ),
             (Execution::Reentrant, StatusCode::INTERNAL_SERVER_ERROR),
@@ -185,8 +204,7 @@ mod tests {
 
     #[test]
     fn responses_carry_only_the_status_reason() {
-        let response =
-            Error::Execution(fetchlet::Error::JavaScript("secret stack trace".into())).response();
+        let response = Error::Execution(fetchlet::JsError::new("secret").into()).response();
         assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
         assert_eq!(
             response.headers()[CONTENT_TYPE],
@@ -194,6 +212,22 @@ mod tests {
         );
         let body = collect(response.into_body());
         assert_eq!(body, "Internal Server Error");
+    }
+
+    #[cfg(all(feature = "axum", fetchlet_engine))]
+    #[test]
+    fn logs_show_the_stack_once_below_the_message() {
+        let mut exception = fetchlet::JsError::new("broken");
+        exception.name = Some("TypeError".into());
+        let expected = "JavaScript execution failed: TypeError: broken\n    at f (bundle:1:2)";
+        for stack in [
+            "TypeError: broken\n    at f (bundle:1:2)",
+            "    at f (bundle:1:2)\n",
+        ] {
+            exception.stack = Some(stack.into());
+            let error = Error::Execution(exception.clone().into());
+            assert_eq!(error.log_text(), expected);
+        }
     }
 
     fn collect(body: fetchlet::Body) -> Bytes {

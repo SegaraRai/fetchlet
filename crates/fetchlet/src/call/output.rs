@@ -54,11 +54,11 @@ impl CallOutput {
 
     /// The result as `T`, with each byte array read where it was, into
     /// `Vec<u8>`, `bytes::Bytes` with its `serde` feature, or another type
-    /// that deserializes from bytes. Fails with `Error::JavaScript` when the
-    /// result does not deserialize.
+    /// that deserializes from bytes. Fails with `Error::InvalidResult` when
+    /// the result does not deserialize.
     pub fn deserialize<T: DeserializeOwned>(&self) -> Result<T> {
         placed::deserialize(&self.value, &self.bytes)
-            .map_err(|error| Error::JavaScript(format!("invalid result: {error}")))
+            .map_err(|error| Error::InvalidResult(error.to_string()))
     }
 }
 
@@ -102,7 +102,7 @@ mod tests {
         );
         assert!(matches!(
             output.deserialize::<u8>(),
-            Err(Error::JavaScript(_))
+            Err(Error::InvalidResult(_))
         ));
     }
 }

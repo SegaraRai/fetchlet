@@ -76,7 +76,7 @@ impl App {
             Err(error) => {
                 self.reusable = false;
                 self.close(open.scope);
-                return Err(Error::JavaScript(format!(
+                return Err(Error::InvalidResult(format!(
                     "invalid response body chunk: {error}"
                 )));
             }

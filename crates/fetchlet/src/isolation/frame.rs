@@ -12,8 +12,8 @@ use std::io::{self, Read, Write};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::execution::{Interrupted, StopReason};
-use crate::{Backend, Error, LimitKind, Limits, Requirements};
+use crate::execution::{Interrupted, StopReason, execution_error};
+use crate::{Backend, Error, JsError, LimitKind, Limits, Requirements};
 
 /// What the child needs to build its engine.
 #[derive(Serialize, Deserialize)]
@@ -76,10 +76,12 @@ pub(crate) enum Frame {
 
 /// A `fetchlet::Error` as it crosses the boundary: its stable code and the
 /// detail that stays on the Rust side.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub(crate) struct Failure {
     code: String,
     detail: String,
+    /// The exception of `Error::JavaScript`.
+    exception: Option<JsError>,
 }
 
 impl From<&Error> for Failure {
@@ -87,21 +89,32 @@ impl From<&Error> for Failure {
         let detail = match error {
             Error::Configuration(detail)
             | Error::InvalidRequest(detail)
-            | Error::JavaScript(detail)
+            | Error::UnknownExport(detail)
+            | Error::InvalidResult(detail)
             | Error::Transport(detail)
             | Error::WorkerFailed(detail)
             | Error::InstanceLost(detail) => detail.clone(),
             Error::LimitExceeded(kind) => kind.to_string(),
+            Error::JavaScript(exception) => exception.message.clone(),
             _ => String::new(),
         };
         Self {
             code: error.code().to_owned(),
             detail,
+            exception: match error {
+                Error::JavaScript(exception) => Some(JsError::clone(exception)),
+                _ => None,
+            },
         }
     }
 }
 
 impl Failure {
+    /// Whether an engine reported a failed allocation as an exception.
+    pub fn is_out_of_memory(&self) -> bool {
+        self.detail.contains("out of memory")
+    }
+
     pub fn into_error(self) -> Error {
         match self.code.as_str() {
             "CONFIGURATION" => Error::Configuration(self.detail),
@@ -113,7 +126,11 @@ impl Failure {
             },
             "INVOCATION_CLOSED" => Error::InvocationClosed,
             "DEADLINE_EXCEEDED" => Error::DeadlineExceeded,
-            "JAVASCRIPT" => Error::JavaScript(self.detail),
+            "JAVASCRIPT" => {
+                Error::from(self.exception.unwrap_or_else(|| JsError::new(self.detail)))
+            }
+            "UNKNOWN_EXPORT" => Error::UnknownExport(self.detail),
+            "INVALID_RESULT" => Error::InvalidResult(self.detail),
             "TRANSPORT" => Error::Transport(self.detail),
             "REENTRANT" => Error::Reentrant,
             "INSTANCE_LOST" => Error::InstanceLost(self.detail),
@@ -142,7 +159,7 @@ fn limit_kind(detail: &str) -> Option<LimitKind> {
 pub(crate) enum Outcome {
     Value(Value),
     Interrupted(StopReason),
-    JavaScript(String),
+    Failed(Failure),
     /// The engine reported an allocation that failed at the child's memory
     /// budget; the parent retires the instance.
     ProcessMemory,
@@ -154,7 +171,7 @@ impl Outcome {
             Ok(value) => Self::Value(value),
             Err(error) => match error.downcast::<Interrupted>() {
                 Ok(interrupted) => Self::Interrupted(interrupted.0),
-                Err(error) => Self::JavaScript(error.to_string()),
+                Err(error) => Self::Failed(Failure::from(&execution_error(error))),
             },
         }
     }
@@ -163,7 +180,7 @@ impl Outcome {
         match self {
             Self::Value(value) => Ok(value),
             Self::Interrupted(reason) => Err(Interrupted(reason).into()),
-            Self::JavaScript(message) => Err(anyhow::Error::msg(message)),
+            Self::Failed(failure) => Err(failure.into_error().into()),
             Self::ProcessMemory => Err(Error::LimitExceeded(LimitKind::ProcessMemory).into()),
         }
     }

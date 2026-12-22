@@ -195,7 +195,19 @@ fn calls_cross_the_process_boundary() -> TestResult {
                 "{backend:?}"
             );
             assert!(
-                matches!(app.call_json("fail", &[]).await, Err(Error::JavaScript(_))),
+                matches!(
+                    app.call_json("fail", &[]).await,
+                    Err(Error::JavaScript(error))
+                        if error.name.as_deref() == Some("Error")
+                            && error.message == "guest failure"
+                ),
+                "{backend:?}"
+            );
+            assert!(
+                matches!(
+                    app.call_json("missing", &[]).await,
+                    Err(Error::UnknownExport(name)) if name == "missing"
+                ),
                 "{backend:?}"
             );
             // A JavaScript error leaves the instance reusable, as in-process.

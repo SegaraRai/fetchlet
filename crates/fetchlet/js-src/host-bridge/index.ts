@@ -11,6 +11,7 @@
 import { backgroundRegistry, waitUntil } from "./background.ts";
 import { channelRegistry } from "./channels.ts";
 import { installConsole } from "./console.ts";
+import { describeFailure } from "./failure.ts";
 import { hostFetch } from "./fetch.ts";
 import { functionBinding } from "./functions.ts";
 import { hostBodyStream, readWholeBody } from "./host-bodies.ts";
@@ -69,6 +70,7 @@ Object.defineProperty(globalThis, "__fetchletInvocation", {
     call: invokeExport,
     responseBody: invokeResponseBody,
     connection: invokeConnection,
+    describeFailure,
   }),
   writable: false,
   configurable: false,

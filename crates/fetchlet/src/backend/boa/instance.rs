@@ -22,7 +22,7 @@ use crate::backend::Startup;
 use crate::bridge::GuestLink;
 use crate::execution::{
     FLUSH_REJECTIONS, HOST_BOOTSTRAP, Interrupt, Interrupted, LOOP_STEP, LoopState, PRELUDE,
-    SEAL_HOST, STACK_TRACE, WakeSignal, invocation, observed,
+    SEAL_HOST, STACK_TRACE, WakeSignal, described, invocation, observed, settled,
 };
 
 pub struct Boa {
@@ -139,11 +139,30 @@ fn load(context: &mut Context, startup: &Startup<'_>) -> Result<()> {
     startup.check().admit(report.as_deref())?;
     context
         .eval(Source::from_bytes(startup.source()))
-        .map_err(|error| anyhow!("{error}"))?;
+        .map_err(|error| module_error(error, context))?;
     context
         .eval(Source::from_bytes(SEAL_HOST))
         .map_err(|error| anyhow!("{error}"))?;
     Ok(())
+}
+
+/// The exception the module threw, described as an invocation's is.
+fn module_error(error: JsError, context: &mut Context) -> anyhow::Error {
+    let message = error.to_string();
+    let description = error.into_opaque(context).and_then(|exception| {
+        context
+            .global_object()
+            .get(js_string!("__fetchletInvocation"), context)?
+            .to_object(context)?
+            .get(js_string!("describeFailure"), context)?
+            .to_object(context)?
+            .call(&JsValue::undefined(), &[exception], context)?
+            .to_string(context)
+    });
+    match description {
+        Ok(description) => described(&description.to_std_string_escaped()).into(),
+        Err(_) => anyhow!(message),
+    }
 }
 
 impl Instance for Boa {
@@ -212,7 +231,7 @@ impl Boa {
                         .as_string()
                         .ok_or_else(|| anyhow!("Invocation did not return JSON"))?
                         .to_std_string_escaped();
-                    return Ok(serde_json::from_str(&json)?);
+                    return settled(&json);
                 }
                 PromiseState::Rejected(value) => {
                     self.poisoned = false;

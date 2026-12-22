@@ -180,8 +180,8 @@ fn serve(init: frame::Init) -> anyhow::Result<()> {
         // as an exception; the budget is the process's, so it retires the
         // instance as the other engines' aborts do.
         if memory_limited
-            && let Outcome::JavaScript(message) = &outcome
-            && message.contains("out of memory")
+            && let Outcome::Failed(failure) = &outcome
+            && failure.is_out_of_memory()
         {
             outcome = Outcome::ProcessMemory;
         }

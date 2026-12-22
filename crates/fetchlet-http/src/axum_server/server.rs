@@ -584,7 +584,7 @@ impl Settings {
         }
         let app = builder.spawn(worker).await?;
         let rendering = AxumService::new(app.clone(), &self.origin)?
-            .on_error(|error| eprintln!("fetchlet: request failed: {error:#}"));
+            .on_error(|error| eprintln!("fetchlet: request failed: {}", error.log_text()));
         let rendering = (self.rendering)(rendering);
         let router = (self.routes)(&app).merge(artifact_router(artifact, rendering));
         Ok((router, app))

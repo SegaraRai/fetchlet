@@ -117,6 +117,26 @@ if state.queued == state.queue_capacity && state.busy == state.max {
 }
 ```
 
+### Errors from JavaScript
+
+`Error::JavaScript` holds a `JsError` with the exception's `name`, `message`,
+`code` and `stack`, the same on every engine:
+
+```rust
+match app.call_args::<_, User>("load", (id,)).await {
+    Err(Error::JavaScript(error)) if error.code.as_deref() == Some("NOT_FOUND") => None,
+    result => Some(result?),
+}
+```
+
+- `code` is present when it is a string, including the `code` of a
+  `FunctionError` that JavaScript did not catch.
+- `stack` keeps the engine's own format and is `None` when the exception has
+  none. Treat these fields as untrusted diagnostics, and do not send them to
+  clients.
+- A name the module does not export fails with `Error::UnknownExport`, and a
+  result that is not JSON or does not deserialize with `Error::InvalidResult`.
+
 ### Cancellation and instance reuse
 
 - After a normal call or a standard JavaScript exception, the instance is

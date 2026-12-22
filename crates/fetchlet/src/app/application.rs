@@ -11,7 +11,7 @@ use crate::backend::Engine;
 use crate::bridge::{Disconnect, HostBridge, InvocationScope};
 use crate::config::check_limit;
 use crate::execution::{
-    BACKGROUND_SETTLE, Interrupted, deadline_after, fetch_invocation, placed_invocation,
+    BACKGROUND_SETTLE, deadline_after, execution_error, fetch_invocation, placed_invocation,
     with_deadline,
 };
 use crate::host::GuestEnd;
@@ -152,7 +152,7 @@ impl App {
             .evaluate(expression, deadline_after(self.limits.timeout))
             .await?;
         let CallResult { mut value, bytes } = serde_json::from_value(result)
-            .map_err(|error| Error::JavaScript(format!("invalid call result: {error}")))?;
+            .map_err(|error| Error::InvalidResult(error.to_string()))?;
         let placed = match bytes {
             Some(layout) => {
                 let buffer = self.host.take_bytes(layout.handle())?;
@@ -298,8 +298,8 @@ impl App {
                 // A malformed result may have left a JavaScript body open.
                 self.reusable = false;
                 self.close(scope);
-                return Err(Error::JavaScript(format!(
-                    "invalid Fetch response: {error}"
+                return Err(Error::InvalidResult(format!(
+                    "not a Fetch response: {error}"
                 )));
             }
         };
@@ -385,17 +385,13 @@ impl App {
         let result = with_deadline(deadline, self.engine.evaluate(expression, deadline)).await;
         self.reusable = result.is_ok() && self.engine.is_reusable();
         result?.map_err(|error| {
-            let error = match error.downcast::<Interrupted>() {
-                Ok(interrupted) => return interrupted.into(),
-                Err(error) => error,
-            };
             // An isolated instance's process that ended reports why.
             #[cfg(fetchlet_process)]
             let error = match error.downcast::<crate::isolation::ProcessEnded>() {
                 Ok(ended) => return ended.0,
                 Err(error) => error,
             };
-            Error::JavaScript(error.to_string())
+            execution_error(error)
         })
     }
 

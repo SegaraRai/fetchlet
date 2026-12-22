@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 use super::{Backend, CodeCache};
 use crate::execution::Interrupt;
-use crate::{Error, Limits, Module, Requirements, Result};
+use crate::{Error, JsError, Limits, Module, Requirements, Result};
 
 /// The module an instance evaluates, with the check it passes first and
 /// the compiled code it shares with the other instances of its application.
@@ -129,7 +129,7 @@ impl Check {
         let mut missing = Vec::new();
         if let Some(report) = report {
             let engine: Vec<String> = serde_json::from_str(report).map_err(|_| {
-                Error::JavaScript("the engine probe returned an invalid report".into())
+                Error::from(JsError::new("the engine probe returned an invalid report"))
             })?;
             missing.extend(engine.into_iter().map(|api| format!("native {api}")));
         }

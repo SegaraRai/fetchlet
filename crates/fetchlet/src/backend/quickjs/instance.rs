@@ -1,21 +1,21 @@
-use anyhow::{Result, anyhow};
+use anyhow::Result;
 use bytes::Bytes;
 use rquickjs::function::Func;
 use rquickjs::{
-    Context, Ctx, Error, Exception, IntoJs, Persistent, Promise, Runtime, TypedArray,
-    Value as JsValue, qjs,
+    Context, Ctx, Error, Exception, Function, IntoJs, Object, Persistent, Promise, Runtime,
+    TypedArray, Value as JsValue, qjs,
 };
 use serde_json::Value;
 
 use super::QuickJsOptions;
 use super::heap::HeapLimit;
-use crate::Instance;
 use crate::backend::{CodeCache, Script, Startup};
 use crate::bridge::GuestLink;
 use crate::execution::{
     FLUSH_REJECTIONS, HOST_BOOTSTRAP, Interrupt, Interrupted, LOOP_STEP, LoopState, PRELUDE,
-    SEAL_HOST, STACK_TRACE, WakeSignal, invocation, observed,
+    SEAL_HOST, STACK_TRACE, WakeSignal, described, invocation, observed, settled,
 };
+use crate::{Instance, JsError};
 
 pub struct QuickJs {
     // Owns the runtime as well.
@@ -98,12 +98,8 @@ impl QuickJs {
                 None => None,
             };
             startup.check().admit(report.as_deref())?;
-            evaluate_script(&context, cache, Script::Module, startup.source()).map_err(
-                |error| {
-                    let exception = context.catch();
-                    anyhow!("{error}: {exception:?}")
-                },
-            )?;
+            evaluate_script(&context, cache, Script::Module, startup.source())
+                .map_err(|error| with_exception(&context, error))?;
             context.eval::<(), _>(SEAL_HOST)?;
             Ok(())
         });
@@ -214,7 +210,7 @@ impl QuickJs {
 
             if let Some(json) = result {
                 self.flush_rejections();
-                return Ok(serde_json::from_str(&json)?);
+                return settled(&json);
             }
 
             self.interrupt.leave();
@@ -248,7 +244,19 @@ impl QuickJs {
 /// does not carry. The isolated child recognizes a spent memory budget by its message.
 fn with_exception(context: &Ctx<'_>, error: Error) -> anyhow::Error {
     let exception = context.catch();
-    anyhow!("{error}: {exception:?}")
+    let description = context
+        .globals()
+        .get::<_, Object<'_>>("__fetchletInvocation")
+        .and_then(|invocation| invocation.get::<_, Function<'_>>("describeFailure"))
+        .and_then(|describe| describe.call::<_, String>((exception.clone(),)));
+    match description {
+        Ok(description) => described(&description).into(),
+        // Without memory, or before the bridge is evaluated.
+        Err(_) => {
+            let _ = context.catch();
+            crate::Error::from(JsError::new(format!("{error}: {exception:?}"))).into()
+        }
+    }
 }
 
 /// Run pending jobs until `promise` settles, as `Promise::finish` does, but
@@ -374,7 +382,7 @@ fn is_exception(value: qjs::JSValue) -> bool {
 fn track_rejection<'js>(ctx: Ctx<'js>, promise: JsValue<'js>, reason: JsValue<'js>, handled: bool) {
     let Ok(Some(hook)) = ctx
         .globals()
-        .get::<_, Option<rquickjs::Function<'js>>>("__fetchletPromiseRejection")
+        .get::<_, Option<Function<'js>>>("__fetchletPromiseRejection")
     else {
         return;
     };
