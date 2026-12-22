@@ -29,6 +29,11 @@ pub enum Error {
     /// response.
     #[error("invalid result: {0}")]
     InvalidResult(String),
+    /// The call waited for an instance longer than
+    /// [`WorkerOptions::queue_timeout`](crate::WorkerOptions::queue_timeout).
+    /// Nothing of it ran.
+    #[error("no instance became free within the queue timeout")]
+    Overloaded,
     #[error("application worker is closed")]
     WorkerClosed,
     #[error("application worker failed: {0}")]
@@ -65,6 +70,7 @@ impl Error {
             Self::JavaScript(_) => "JavaScript execution failed",
             Self::UnknownExport(_) => "unknown application function",
             Self::InvalidResult(_) => "invalid application result",
+            Self::Overloaded => "application is overloaded",
             Self::Transport(_) => "host transport failed",
             Self::WorkerClosed => "application worker is closed",
             Self::WorkerFailed(_) => "application worker failed",
@@ -92,6 +98,7 @@ impl Error {
             Self::JavaScript(_) => "JAVASCRIPT",
             Self::UnknownExport(_) => "UNKNOWN_EXPORT",
             Self::InvalidResult(_) => "INVALID_RESULT",
+            Self::Overloaded => "OVERLOADED",
             Self::Transport(_) => "TRANSPORT",
             Self::WorkerClosed => "WORKER_CLOSED",
             Self::WorkerFailed(_) => "WORKER_FAILED",
@@ -138,6 +145,7 @@ mod tests {
             Error::from(JsError::new("secret stack")),
             Error::UnknownExport("secret name".into()),
             Error::InvalidResult("secret value".into()),
+            Error::Overloaded,
             Error::WorkerClosed,
             Error::WorkerFailed("secret panic".into()),
             Error::Transport("secret upstream".into()),

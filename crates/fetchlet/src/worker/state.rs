@@ -49,6 +49,9 @@ pub struct PoolState {
     pub replaced: u64,
     /// Instances above `min` that stopped after `idle_timeout`.
     pub idle_retirements: u64,
+    /// Calls and requests that failed with
+    /// [`Error::Overloaded`](crate::Error::Overloaded).
+    pub queue_timeouts: u64,
     /// Connection places refused because every one was taken.
     pub refused_connections: u64,
 }

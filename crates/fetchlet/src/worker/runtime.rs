@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use tokio::sync::{mpsc, oneshot, watch};
 
 use super::lifecycle::WorkerStatus;
-use super::protocol::Command;
+use super::protocol::{Command, Queued};
 use super::streaming::stream_response_body;
 use super::{CancelledCalls, PoolState, WorkerOptions};
 use crate::app::Opened;
@@ -21,7 +21,7 @@ pub(super) struct Pool {
     options: WorkerOptions,
     /// The shared queue. A worker holds the lock only while it waits for the
     /// next command, so commands go to whichever worker is free.
-    receiver: tokio::sync::Mutex<mpsc::Receiver<Command>>,
+    receiver: tokio::sync::Mutex<mpsc::Receiver<Queued>>,
     shutdown: Arc<watch::Sender<bool>>,
     status: watch::Sender<WorkerStatus>,
     state: Mutex<Workers>,
@@ -56,7 +56,7 @@ impl Pool {
     pub async fn start(
         builder: AppBuilder,
         options: WorkerOptions,
-        receiver: mpsc::Receiver<Command>,
+        receiver: mpsc::Receiver<Queued>,
         shutdown: Arc<watch::Sender<bool>>,
         status: watch::Sender<WorkerStatus>,
     ) -> Result<Arc<Self>> {
@@ -71,6 +71,14 @@ impl Pool {
         {
             return Err(Error::Configuration(
                 "worker instances: max_held_connections must be below max".into(),
+            ));
+        }
+        if options
+            .queue_timeout
+            .is_some_and(|timeout| timeout.is_zero())
+        {
+            return Err(Error::Configuration(
+                "worker options: queue_timeout must be positive".into(),
             ));
         }
         let pool = Arc::new(Self {
@@ -266,7 +274,7 @@ impl Pool {
                 () = sleep(idle_timeout), if idle_timeout.is_some() => Next::Idle,
             };
             self.lock_state().idle -= 1;
-            let command = match next {
+            let Queued { command, ticket } = match next {
                 Next::Shutdown => {
                     // Accepted commands still run; no new ones arrive.
                     self.receiver.lock().await.close();
@@ -280,9 +288,9 @@ impl Pool {
                     continue;
                 }
                 Next::Command(None) => return false,
-                Next::Command(Some(command)) => command,
+                Next::Command(Some(queued)) => queued,
             };
-            if command.is_cancelled() {
+            if command.is_cancelled() || !ticket.start() {
                 continue;
             }
             let instance = match app.as_mut() {
@@ -359,7 +367,7 @@ impl Workers {
 }
 
 enum Next {
-    Command(Option<Command>),
+    Command(Option<Queued>),
     Shutdown,
     Idle,
 }

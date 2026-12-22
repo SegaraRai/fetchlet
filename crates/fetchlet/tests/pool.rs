@@ -56,6 +56,12 @@ struct Pool {
 
 impl Pool {
     async fn spawn(backend: Backend, instances: Instances) -> fetchlet::Result<Self> {
+        let mut options = WorkerOptions::new(count(8));
+        options.instances = instances;
+        Self::spawn_with(backend, options).await
+    }
+
+    async fn spawn_with(backend: Backend, options: WorkerOptions) -> fetchlet::Result<Self> {
         let (entered, receive) = mpsc::unbounded_channel();
         let host = Arc::new(Host {
             entered,
@@ -81,8 +87,6 @@ impl Pool {
                 .allow_origin("https://gate.test")?
                 .allow_origin("https://reenter.test")?,
         );
-        let mut options = WorkerOptions::new(count(8));
-        options.instances = instances;
         let handle = App::builder(backend)
             .module(Module::new(SOURCE))
             .host_services(HostServices::new().outbound(service))
@@ -422,4 +426,41 @@ async fn the_state_counts_held_and_refused_connections() -> anyhow::Result<()> {
         pool.handle.shutdown().await?;
     }
     Ok(())
+}
+
+#[tokio::test]
+async fn a_call_fails_when_no_instance_takes_it_in_time() -> anyhow::Result<()> {
+    for backend in backends() {
+        let mut options = WorkerOptions::new(count(1));
+        options.queue_timeout = Some(Duration::from_millis(100));
+        let mut pool = Pool::spawn_with(backend, options).await?;
+        let running = pool.start_waiting().await;
+        // One waits in the queue, the other for a place in it.
+        let (queued, refused) = within("the queue timeout", async {
+            tokio::join!(pool.instance(), pool.instance())
+        })
+        .await;
+        assert!(matches!(queued, Err(Error::Overloaded)), "{queued:?}");
+        assert!(matches!(refused, Err(Error::Overloaded)), "{refused:?}");
+        assert_eq!(pool.handle.pool_state().queue_timeouts, 2);
+
+        // A call that runs longer than the timeout is not affected, and the
+        // withdrawn calls leave its instance to later ones.
+        pool.gate.add_permits(1);
+        let name = running.await??;
+        assert_eq!(pool.instance().await?, name.as_str().unwrap());
+        assert_eq!(pool.handle.pool_state().replaced, 0);
+        pool.handle.shutdown().await?;
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_zero_queue_timeout_is_refused() {
+    for backend in backends() {
+        let mut options = WorkerOptions::new(count(1));
+        options.queue_timeout = Some(Duration::ZERO);
+        let spawned = Pool::spawn_with(backend, options).await;
+        assert!(matches!(spawned.err(), Some(Error::Configuration(_))));
+    }
 }

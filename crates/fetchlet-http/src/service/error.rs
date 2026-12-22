@@ -43,7 +43,8 @@ impl Error {
             }
             Self::Execution(error) => match error {
                 fetchlet::Error::DeadlineExceeded => StatusCode::GATEWAY_TIMEOUT,
-                fetchlet::Error::WorkerClosed
+                fetchlet::Error::Overloaded
+                | fetchlet::Error::WorkerClosed
                 | fetchlet::Error::WorkerFailed(_)
                 | fetchlet::Error::InstanceUnavailable
                 | fetchlet::Error::InstanceLost(_) => StatusCode::SERVICE_UNAVAILABLE,
@@ -165,6 +166,7 @@ mod tests {
         use fetchlet::Error as Execution;
         for (error, status) in [
             (Execution::DeadlineExceeded, StatusCode::GATEWAY_TIMEOUT),
+            (Execution::Overloaded, StatusCode::SERVICE_UNAVAILABLE),
             (Execution::WorkerClosed, StatusCode::SERVICE_UNAVAILABLE),
             (
                 Execution::WorkerFailed("panic".into()),

@@ -117,6 +117,21 @@ if state.queued == state.queue_capacity && state.busy == state.max {
 }
 ```
 
+### Queue timeout
+
+By default a call waits for an instance without a bound: when the queue is full,
+for a place in it, and then for its turn. `Limits::timeout` starts only once an
+instance runs the call. Set `WorkerOptions::queue_timeout` to bound the wait:
+
+```rust
+options.queue_timeout = Some(Duration::from_secs(2));
+```
+
+A call no instance takes in time fails with `Error::Overloaded`, and nothing of
+it runs. `fetchlet-http` answers such requests with `503 Service Unavailable`,
+and `PoolState::queue_timeouts` counts them. Callers need a Tokio runtime with
+time enabled.
+
 ### Errors from JavaScript
 
 `Error::JavaScript` holds a `JsError` with the exception's `name`, `message`,

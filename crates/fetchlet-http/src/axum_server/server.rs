@@ -3,6 +3,7 @@ use std::net::SocketAddr;
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::Router;
 use tokio::net::TcpListener;
@@ -112,6 +113,7 @@ pub struct Server {
     limits: Limits,
     worker: Option<WorkerOptions>,
     queue_capacity: Option<NonZeroUsize>,
+    queue_timeout: Option<Duration>,
     instances: Option<Instances>,
     public_origin: Option<String>,
     rendering: Arc<RenderingFn>,
@@ -160,6 +162,7 @@ impl Server {
             limits: Self::default_limits(),
             worker: None,
             queue_capacity: None,
+            queue_timeout: None,
             instances: None,
             public_origin: None,
             rendering: Arc::new(|service| service),
@@ -227,6 +230,15 @@ impl Server {
     /// worker options. 8 by default.
     pub fn queue_capacity(mut self, capacity: NonZeroUsize) -> Self {
         self.queue_capacity = Some(capacity);
+        self
+    }
+
+    /// How long a request may wait for an instance, keeping the rest of the
+    /// worker options. Past it, the client receives `503 Service
+    /// Unavailable`; see [`WorkerOptions::queue_timeout`]. Unbounded by
+    /// default.
+    pub fn queue_timeout(mut self, timeout: Duration) -> Self {
+        self.queue_timeout = Some(timeout);
         self
     }
 
@@ -341,6 +353,7 @@ impl Server {
             limits: self.limits,
             worker: self.worker,
             queue_capacity: self.queue_capacity,
+            queue_timeout: self.queue_timeout,
             instances: self.instances,
             origin,
             rendering: self.rendering,
@@ -500,6 +513,7 @@ struct Settings {
     limits: Limits,
     worker: Option<WorkerOptions>,
     queue_capacity: Option<NonZeroUsize>,
+    queue_timeout: Option<Duration>,
     instances: Option<Instances>,
     origin: String,
     rendering: Arc<RenderingFn>,
@@ -531,6 +545,9 @@ impl Settings {
             .unwrap_or_else(Artifact::default_worker_options);
         if let Some(capacity) = self.queue_capacity {
             worker.queue_capacity = capacity;
+        }
+        if let Some(timeout) = self.queue_timeout {
+            worker.queue_timeout = Some(timeout);
         }
         if let Some(instances) = self.instances {
             worker.instances = instances;

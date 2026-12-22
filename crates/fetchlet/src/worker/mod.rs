@@ -3,6 +3,7 @@ mod held;
 mod lifecycle;
 mod options;
 mod protocol;
+mod queue_wait;
 mod state;
 
 // Only an engine runs the worker thread; the handle and its options are

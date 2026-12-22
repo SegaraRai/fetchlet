@@ -67,6 +67,7 @@ Server::new("build")
 | `backend(backend)`      | Matches the artifact's `backend` (`Backend::for_target`) with safe stack and 64 MiB QuickJS/V8 heap defaults          |
 | `worker(options)`       | Queue capacity of 8 and a 64 MiB native worker stack                                                                  |
 | `queue_capacity(n)`     | 8; overrides only the queue size                                                                                      |
+| `queue_timeout(d)`      | Unbounded; past it, a request still waiting for an instance receives `503`                                            |
 | `instances(i)`          | 1 instance; set higher with `Instances` for concurrent SSR                                                            |
 | `isolation(isolation)`  | In-process. With the `process` feature, `Isolation::Process` runs each instance in a child process                    |
 
@@ -316,6 +317,7 @@ When called as an HTTP service, detailed `fetchlet::Error` values are passed to
 | Request body over budget                       | 413    |
 | URL over budget                                | 414    |
 | Worker closed, failed, or instance unavailable | 503    |
+| No instance free within the queue timeout      | 503    |
 | WebSocket upgrade with all slots taken         | 503    |
 | Deadline exceeded                              | 504    |
 | Anything else                                  | 500    |

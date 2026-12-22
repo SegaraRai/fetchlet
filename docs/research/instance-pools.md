@@ -187,8 +187,8 @@ instance.
   queued and connection places taken, with `min`, `max`, `queue_capacity`
   and `max_held_connections`;
 - since the spawn: builds, failed builds and the time they took, instances
-  replaced after a call left them unusable, idle retirements and refused
-  connection places.
+  replaced after a call left them unusable, idle retirements, calls that
+  passed `queue_timeout` and refused connection places.
 
 A queue that stays near its capacity while every instance is busy calls
 for a larger `max` or a faster handler; frequent idle retirements followed

@@ -6,6 +6,15 @@ use std::time::Duration;
 pub struct WorkerOptions {
     /// Commands waiting behind the currently executing call.
     pub queue_capacity: NonZeroUsize,
+    /// How long a call or request may wait until an instance takes it, both
+    /// for a place in a full queue and in the queue. Past it, the call fails
+    /// with [`Error::Overloaded`](crate::Error::Overloaded) and nothing of it
+    /// runs. A caller budget apart from `Limits::timeout`, which starts once
+    /// an instance runs the call. None, the default, waits without a bound.
+    ///
+    /// With a timeout, callers need a Tokio runtime with time enabled. The
+    /// spawn refuses zero, with which no call could run.
+    pub queue_timeout: Option<Duration>,
     /// An explicit native thread stack size. None uses the platform setting.
     pub stack_size_bytes: Option<NonZeroUsize>,
     /// Response body messages buffered ahead of the consumer.
@@ -96,6 +105,7 @@ impl WorkerOptions {
     pub fn new(queue_capacity: NonZeroUsize) -> Self {
         Self {
             queue_capacity,
+            queue_timeout: None,
             stack_size_bytes: None,
             response_body_queue: NonZeroUsize::MIN,
             cancelled_calls: CancelledCalls::Retire,

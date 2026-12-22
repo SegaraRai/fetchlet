@@ -1,5 +1,6 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
@@ -7,7 +8,8 @@ use tokio::sync::{Semaphore, mpsc, oneshot, watch};
 
 use super::HeldConnection;
 use super::lifecycle::{WorkerStatus, wait_for_shutdown};
-use super::protocol::Command;
+use super::protocol::{Command, Queued};
+use super::queue_wait::QueueWait;
 use crate::reentry::is_polling;
 use crate::{Call, CallOutput, Error, Limits, Request, Response, Result};
 
@@ -19,7 +21,11 @@ use {
 };
 
 struct Shared {
-    sender: mpsc::Sender<Command>,
+    sender: mpsc::Sender<Queued>,
+    /// `WorkerOptions::queue_timeout`.
+    queue_timeout: Option<Duration>,
+    /// Commands withdrawn because it passed.
+    queue_timeouts: AtomicU64,
     shutdown: Arc<watch::Sender<bool>>,
     status: watch::Receiver<WorkerStatus>,
     limits: Limits,
@@ -39,7 +45,8 @@ struct Shared {
 ///
 /// Each instance executes one call at a time; [`WorkerOptions::instances`]
 /// sets how many serve the queue. The configured queue applies backpressure
-/// before accepting more work. Dropping a call future cancels that call; a
+/// before accepting more work, for as long as
+/// [`WorkerOptions::queue_timeout`] allows. Dropping a call future cancels that call; a
 /// worker replaces a retired instance after the call that retired it.
 #[derive(Clone)]
 pub struct AppHandle {
@@ -57,6 +64,7 @@ impl AppHandle {
         let shutdown = Arc::new(watch::channel(false).0);
         let (report, status) = watch::channel(WorkerStatus::Running);
         let key = new_key();
+        let queue_timeout = options.queue_timeout;
         let max_held = options.instances.max_held_connections;
         let held = Arc::new(Semaphore::new(max_held));
         let builder = builder.keyed(key);
@@ -73,6 +81,8 @@ impl AppHandle {
         Ok(Self {
             shared: Arc::new(Shared {
                 sender,
+                queue_timeout,
+                queue_timeouts: AtomicU64::new(0),
                 shutdown,
                 status,
                 limits,
@@ -112,6 +122,7 @@ impl AppHandle {
         PoolState {
             queued: shared.sender.max_capacity() - shared.sender.capacity(),
             held_connections: shared.max_held - shared.held.available_permits(),
+            queue_timeouts: shared.queue_timeouts.load(Ordering::Relaxed),
             refused_connections: shared.refused_connections.load(Ordering::Relaxed),
             ..shared.pool.state()
         }
@@ -132,8 +143,7 @@ impl AppHandle {
     /// whichever instance takes it.
     pub async fn call_with(&self, call: Call) -> Result<CallOutput> {
         let (reply, receive) = oneshot::channel();
-        self.enqueue(Command::Call { call, reply }).await?;
-        self.receive(receive).await
+        self.run(Command::Call { call, reply }, receive).await
     }
 
     /// Call a function with one Serde argument and deserialize its result.
@@ -185,16 +195,42 @@ impl AppHandle {
 
     async fn fetch_inner(&self, request: Request, context: Option<Value>) -> Result<Response> {
         let (reply, receive) = oneshot::channel();
-        self.enqueue(Command::Fetch {
+        let command = Command::Fetch {
             request: Box::new(request),
             context,
             reply,
-        })
-        .await?;
-        self.receive(receive).await
+        };
+        self.run(command, receive).await
     }
 
-    async fn enqueue(&self, command: Command) -> Result<()> {
+    /// Queue `command` and wait for its reply, unless no instance takes it
+    /// within the queue timeout.
+    async fn run<T>(&self, command: Command, reply: oneshot::Receiver<Result<T>>) -> Result<T> {
+        let (mut wait, ticket) = QueueWait::new(self.shared.queue_timeout);
+        let queued = Queued { command, ticket };
+        tokio::select! {
+            biased;
+            accepted = self.enqueue(queued) => accepted?,
+            () = wait.expired() => return Err(self.overloaded()),
+        }
+        let mut reply = std::pin::pin!(self.receive(reply));
+        tokio::select! {
+            biased;
+            result = &mut reply => return result,
+            () = wait.expired() => {}
+        }
+        if wait.withdraw() {
+            return Err(self.overloaded());
+        }
+        reply.await
+    }
+
+    fn overloaded(&self) -> Error {
+        self.shared.queue_timeouts.fetch_add(1, Ordering::Relaxed);
+        Error::Overloaded
+    }
+
+    async fn enqueue(&self, command: Queued) -> Result<()> {
         // The worker is running the invocation whose host fetch makes this
         // call, so the call could only complete after itself.
         if is_polling(self.shared.key) {
