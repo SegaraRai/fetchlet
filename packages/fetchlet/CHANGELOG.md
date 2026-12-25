@@ -1,5 +1,13 @@
 # fetchlet
 
+## 0.3.0
+
+### Patch Changes
+
+- Updated dependencies:
+  - @fetchlet/node@0.3.0
+  - @fetchlet/web@0.3.0
+
 ## 0.2.0
 
 ### Patch Changes
