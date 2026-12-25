@@ -3,14 +3,14 @@ use std::sync::Arc;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio_rustls::rustls::ClientConfig;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
-use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
 
-use fetchlet::http::{HeaderValue, header};
+use fetchlet::http::header;
 use fetchlet::{
     ChannelEnd, Error, WebSocketAccept, WebSocketFuture, WebSocketRequest, WebSocketTransport,
 };
 
 use super::relay::relay;
+use super::upgrade::{accepted, config, requested};
 use crate::network::{Connector, runtime};
 
 /// A [`WebSocketTransport`] that opens client WebSockets over TCP, with TLS
@@ -110,9 +110,7 @@ impl WebSocketTransport for WebSocketClient {
                 .into_client_request()
                 .map_err(|_| Error::InvalidRequest("invalid WebSocket URL".into()))?;
             handshake.headers_mut().extend(headers);
-            if !protocols.is_empty() {
-                let value = HeaderValue::from_str(&protocols.join(", "))
-                    .map_err(|_| Error::InvalidRequest("invalid WebSocket subprotocol".into()))?;
+            if let Some(value) = requested(&protocols)? {
                 handshake
                     .headers_mut()
                     .insert(header::SEC_WEBSOCKET_PROTOCOL, value);
@@ -139,26 +137,12 @@ async fn open<S>(
 where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
-    let limit = end.max_message_bytes();
-    let config = WebSocketConfig::default()
-        .max_message_size(limit)
-        .max_frame_size(limit);
+    let config = config(&end);
     let (socket, response) =
         tokio_tungstenite::client_async_with_config(handshake, stream, Some(config))
             .await
             .map_err(|error| Error::Transport(format!("WebSocket handshake failed: {error}")))?;
-    let header = |name| {
-        response
-            .headers()
-            .get(name)
-            .and_then(|value| value.to_str().ok())
-            .unwrap_or_default()
-            .to_owned()
-    };
-    let accepted = WebSocketAccept {
-        protocol: header(header::SEC_WEBSOCKET_PROTOCOL),
-        extensions: header(header::SEC_WEBSOCKET_EXTENSIONS),
-    };
+    let accepted = accepted(response.headers());
     runtime.spawn(relay(socket, end));
     Ok(accepted)
 }

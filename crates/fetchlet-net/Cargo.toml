@@ -16,24 +16,25 @@ description = "Outbound HTTP, TCP, TLS and WebSocket transports for fetchlet app
 default = ["http", "sockets", "websocket"]
 # Send JavaScript's outbound fetch requests over HTTP/1.1 and HTTP/2 as a fetch transport.
 http = [
-  "dep:tokio",
-  "dep:tokio-rustls",
-  "dep:webpki-roots",
+  "dep:fetchlet-web",
+  "dep:http-body",
   "dep:hyper",
   "dep:hyper-util",
+  "dep:tokio",
+  "dep:tokio-rustls",
   "dep:tower-service",
-  "dep:http-body",
-  "dep:fetchlet-web",
+  "dep:webpki-roots",
 ]
 # Open TCP and TLS connections for JavaScript's connect() as a socket transport.
 sockets = ["dep:tokio", "dep:tokio-rustls", "dep:webpki-roots"]
 # Open client WebSockets for JavaScript's WebSocket as a WebSocket transport.
 websocket = [
+  "dep:futures-util",
   "dep:tokio",
   "dep:tokio-rustls",
-  "dep:webpki-roots",
   "dep:tokio-tungstenite",
-  "dep:futures-util",
+  "dep:url",
+  "dep:webpki-roots",
 ]
 
 [dependencies]
@@ -58,6 +59,7 @@ tokio-tungstenite = { version = "0.30", default-features = false, features = [
   "handshake",
 ], optional = true }
 tower-service = { version = "0.3", optional = true }
+url = { version = "2", optional = true }
 webpki-roots = { version = "1", optional = true }
 
 [dev-dependencies]
@@ -69,7 +71,7 @@ flate2 = "1"
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }
 http-body = "1"
 http-body-util = "0.1"
-hyper = { version = "1", features = ["server", "http1", "http2"] }
+hyper = { version = "1", features = ["client", "server", "http1", "http2"] }
 hyper-util = { version = "0.1", features = ["server-auto", "tokio", "http1", "http2"] }
 serde_json.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net", "io-util"] }

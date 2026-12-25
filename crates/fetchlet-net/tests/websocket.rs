@@ -5,20 +5,27 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
+use http_body_util::Empty;
+use hyper::body::Bytes;
+use hyper_util::rt::TokioIo;
 use serde_json::{Value, json};
 use tokio::io::{AsyncRead, AsyncWrite};
-use tokio::net::TcpListener;
+use tokio::net::{TcpListener, TcpStream};
 use tokio_rustls::TlsAcceptor;
 use tokio_rustls::rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 use tokio_tungstenite::tungstenite::Message as WsMessage;
+use tokio_tungstenite::tungstenite::handshake::derive_accept_key;
 use tokio_tungstenite::tungstenite::handshake::server::{Request, Response};
-use tokio_tungstenite::tungstenite::http::HeaderValue;
+use tokio_tungstenite::tungstenite::http::{HeaderMap, HeaderValue, StatusCode};
 use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 
-use fetchlet::{App, Backend, FetchPolicy, HostServices, Limits, Module, WebSocketService};
-use fetchlet_net::WebSocketClient;
+use fetchlet::{
+    App, Backend, FetchPolicy, HostServices, Limits, Module, WebSocketAccept, WebSocketRequest,
+    WebSocketService, WebSocketTransport, websocket_fn,
+};
 use fetchlet_net::rustls::{self, ClientConfig, RootCertStore, ServerConfig};
+use fetchlet_net::{WebSocketClient, WebSocketUpgrade};
 
 const SOURCE: &str = include_str!("fixtures/websocket.js");
 
@@ -161,7 +168,7 @@ fn trusting() -> anyhow::Result<WebSocketClient> {
 
 fn app(
     backend: Backend,
-    client: WebSocketClient,
+    client: impl WebSocketTransport,
     origin: &str,
     limits: Limits,
 ) -> anyhow::Result<App> {
@@ -319,6 +326,156 @@ async fn a_server_without_websockets_fails_the_handshake() -> anyhow::Result<()>
             exchange(&mut app, &format!("ws://127.0.0.1:{port}/")).await?,
             json!({ "refused": "host transport failed" })
         );
+    }
+    Ok(())
+}
+
+/// Open a WebSocket with hyper, as the HTTP client of a host.
+async fn upgrade(request: WebSocketRequest) -> fetchlet::Result<WebSocketAccept> {
+    let failed = |error: &dyn std::fmt::Display| fetchlet::Error::Transport(error.to_string());
+    let upgrade = WebSocketUpgrade::new(request)?;
+    let url = upgrade.url();
+    assert_eq!(url.scheme(), "http");
+    let authority = url.authority().to_owned();
+    let stream = TcpStream::connect(&authority)
+        .await
+        .map_err(|error| failed(&error))?;
+    let (mut sender, connection) = hyper::client::conn::http1::handshake(TokioIo::new(stream))
+        .await
+        .map_err(|error| failed(&error))?;
+    tokio::spawn(connection.with_upgrades());
+    let mut request = hyper::Request::get(url.path())
+        .header("host", authority)
+        .body(Empty::<Bytes>::new())
+        .map_err(|error| failed(&error))?;
+    request.headers_mut().extend(upgrade.headers().clone());
+    let response = sender
+        .send_request(request)
+        .await
+        .map_err(|error| failed(&error))?;
+    let (status, headers) = (response.status(), response.headers().clone());
+    let stream = hyper::upgrade::on(response)
+        .await
+        .map_err(|error| failed(&error))?;
+    upgrade.accept(status, &headers, TokioIo::new(stream)).await
+}
+
+#[tokio::test]
+async fn the_http_client_of_the_host_opens_a_websocket() -> anyhow::Result<()> {
+    let port = server(Behavior::Echo).await?;
+    let greeting = server(Behavior::Greet).await?;
+    for (backend, again) in backends().into_iter().zip(backends()) {
+        let mut echo = app(
+            backend,
+            websocket_fn(upgrade),
+            &format!("http://127.0.0.1:{port}"),
+            Limits::default(),
+        )?;
+        assert_eq!(
+            exchange(&mut echo, &format!("ws://127.0.0.1:{port}/chat")).await?,
+            json!({
+                "accepted": { "protocol": "v2", "extensions": "" },
+                "messages": ["echo:hi", [1, 2, 3]],
+                "close": { "code": 1000, "reason": "done" },
+            })
+        );
+        // What the server sends right after its answer is not lost.
+        let mut greeted = app(
+            again,
+            websocket_fn(upgrade),
+            &format!("http://127.0.0.1:{greeting}"),
+            Limits::default(),
+        )?;
+        assert_eq!(
+            greeted
+                .call_json("drain", &[json!(format!("ws://127.0.0.1:{greeting}/"))])
+                .await?["messages"],
+            json!(["hello"])
+        );
+    }
+    Ok(())
+}
+
+/// Complete the handshake with a correct answer that `change` alters.
+async fn answered(
+    request: WebSocketRequest,
+    change: fn(&mut StatusCode, &mut HeaderMap),
+) -> fetchlet::Result<WebSocketAccept> {
+    let upgrade = WebSocketUpgrade::new(request)?;
+    let key = upgrade.headers()["sec-websocket-key"].as_bytes();
+    let mut status = StatusCode::SWITCHING_PROTOCOLS;
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        "connection",
+        HeaderValue::from_static("keep-alive, Upgrade"),
+    );
+    headers.insert("upgrade", HeaderValue::from_static("WebSocket"));
+    headers.insert(
+        "sec-websocket-accept",
+        HeaderValue::from_str(&derive_accept_key(key)).expect("base64 is a header value"),
+    );
+    change(&mut status, &mut headers);
+    let (stream, _) = tokio::io::duplex(64);
+    upgrade.accept(status, &headers, stream).await
+}
+
+#[tokio::test]
+async fn an_answer_that_does_not_complete_the_handshake_is_refused() -> anyhow::Result<()> {
+    type Change = fn(&mut StatusCode, &mut HeaderMap);
+    let cases: [(&str, Change, bool); 7] = [
+        ("correct", |_, _| {}, true),
+        ("status", |status, _| *status = StatusCode::OK, false),
+        (
+            "upgrade",
+            |_, headers| {
+                headers.remove("upgrade");
+            },
+            false,
+        ),
+        (
+            "connection",
+            |_, headers| {
+                headers.remove("connection");
+            },
+            false,
+        ),
+        (
+            "key",
+            |_, headers| {
+                headers.insert("sec-websocket-accept", HeaderValue::from_static("other"));
+            },
+            false,
+        ),
+        (
+            "extension",
+            |_, headers| {
+                headers.insert(
+                    "sec-websocket-extensions",
+                    HeaderValue::from_static("permessage-deflate"),
+                );
+            },
+            false,
+        ),
+        (
+            "subprotocol",
+            |_, headers| {
+                headers.insert("sec-websocket-protocol", HeaderValue::from_static("v3"));
+            },
+            false,
+        ),
+    ];
+    for (name, change, accepted) in cases {
+        let mut app = app(
+            Backend::quickjs(),
+            websocket_fn(move |request| answered(request, change)),
+            "http://server.example",
+            Limits::default(),
+        )?;
+        let result = app
+            .call_json("drain", &[json!("ws://server.example/")])
+            .await?;
+        assert_eq!(result["opened"], json!(accepted), "{name}");
+        assert_eq!(result["refused"].is_null(), accepted, "{name}");
     }
     Ok(())
 }

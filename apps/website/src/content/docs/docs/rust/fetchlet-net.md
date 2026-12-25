@@ -94,3 +94,43 @@ let hosts = HostServices::new()
 - Forwards requested subprotocols and any Rust-injected handshake credentials.
 - Bounds incoming frame and message sizes with `Limits::channel_message_bytes`
   (closing with code `1009` if exceeded).
+
+### Connecting with your own HTTP client (`WebSocketUpgrade`)
+
+`WebSocketClient` connects directly. When the connection has to use a proxy, or
+the certificates and timeouts of an HTTP client your application already has,
+let that client send the opening handshake and hand the upgraded stream to
+`WebSocketUpgrade`, which verifies the answer and relays the messages. With
+`reqwest`:
+
+```rust
+use fetchlet::{Error, FetchPolicy, HostServices, WebSocketService, websocket_fn};
+use fetchlet_net::WebSocketUpgrade;
+
+// An upgrade needs HTTP/1.1, and a redirect would leave the policy's origins.
+let client = reqwest::Client::builder()
+    .http1_only()
+    .redirect(reqwest::redirect::Policy::none())
+    .build()?;
+let connect = websocket_fn(move |request| {
+    let client = client.clone();
+    async move {
+        let failed = |error: reqwest::Error| Error::Transport(error.to_string());
+        let upgrade = WebSocketUpgrade::new(request)?;
+        let response = client
+            .get(upgrade.url().clone())
+            .headers(upgrade.headers().clone())
+            .send()
+            .await
+            .map_err(failed)?;
+        let (status, headers) = (response.status(), response.headers().clone());
+        let stream = response.upgrade().await.map_err(failed)?;
+        upgrade.accept(status, &headers, stream).await
+    }
+});
+let policy = FetchPolicy::deny_all().allow_origin("https://chat.example.com")?;
+let hosts = HostServices::new().websockets(WebSocketService::new(connect, policy));
+```
+
+The HTTP client resolves the host, or leaves that to the proxy, so the
+private-address checks do not apply. Allow only origins you trust.
