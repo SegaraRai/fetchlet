@@ -16,6 +16,10 @@
   dir: crates/fetchlet-net
   intents:
     - initial-release
+"@fetchlet-crates/fetchlet-net@0.3.0":
+  dir: crates/fetchlet-net
+  intents:
+    - websocket-upgrade
 "@fetchlet-crates/fetchlet-web@0.1.0":
   dir: crates/fetchlet-web
   intents:
